@@ -1,6 +1,6 @@
 # SPEC.md: HydroSense (Water Scarcity and Agricultural Water Stress Prediction for India)
 
-**Version:** 0.9 (changes in section 24; the original 0.1 text is in Appendix A)
+**Version:** 1.0 (changes in section 24; the original 0.1 text is in Appendix A)
 **Last updated:** 2026-11-29
 **Methodology:** Spec-Driven Development. Every requirement has an ID, and every acceptance criterion (AC) becomes at least one automated test or one recorded measurement.
 
@@ -166,7 +166,7 @@ The crop water demand for a soil and crop is **calculated** (section 7.2), not e
 - **Wells to district:** a district's level is the median over its valid wells. The district **change** between two readings is the median over wells that have both readings ("paired wells"). This avoids false jumps when wells are added to or dropped from the network.
 - **Prediction date:** the date of the last reading before the window (May for a November target, November for a May target). Every non-scenario feature must use only information up to that date; the leakage guard enforces it.
 - **Prediction horizon (D-04):** the next benchmark reading (May or November). Rainfall and temperature in the prediction window are **scenario inputs**: normal by default, or changed by the user.
-- **Field time frame:** one cropping season from the sowing date. Days up to today use observed weather; later days use the point's daily climatology (mean of the last 20 years, *initial*), scaled by the scenario.
+- **Field time frame:** one cropping season from the sowing date. Days up to yesterday use observed NASA POWER weather; later (or missing) days use the **district's** daily climatology from NASA POWER 2005–2024 (*initial*, D-23), with the scenario's rainfall and temperature changes applied to those days only.
 
 ## 6. Data Pipeline
 
@@ -223,7 +223,7 @@ Commands (one CLI, each step idempotent):
 1. **ET0:** FAO-56 Penman–Monteith from NASA POWER daily data. If an input is missing, the Hargreaves equation is used and the method is shown.
 2. **Kc curve:** FAO-56 single crop coefficient. It is constant in the initial stage, linear through development, constant at mid-season and linear in the late stage, using the stage lengths from the crop catalogue.
 3. **ETc** = Kc × ET0 for each day.
-4. **Soil:** TAW = 1000 × (θFC − θWP) × Zr, with θFC and θWP from SoilGrids water retention or from the FAO-56 texture table (Table 19), and the rooting depth Zr from the crop catalogue. RAW = p × TAW.
+4. **Soil:** TAW = 1000 × (θFC − θWP) × Zr, with θFC and θWP from SoilGrids water retention (1 km, five layers weighted by thickness down to Zr, sampled to a 0.05° grid; a town point uses the nearest rural cell within about 20 km) or from the FAO-56 texture table (Table 19), and the rooting depth Zr from the crop catalogue. RAW = p × TAW, with p adjusted daily: p = p_table + 0.04 (5 − ETc), limited to 0.1–0.8 (FAO-56 Table 22 footnote). The season starts at field capacity.
 5. **Daily root-zone balance (FAO-56 chapter 8):** depletion Dr(i) = Dr(i−1) − rain(i) − irrigation(i) + ETa(i), kept between 0 and TAW. Water above field capacity becomes deep percolation. Runoff and capillary rise are ignored (assumption). The stress coefficient is Ks = (TAW − Dr) ÷ ((1 − p) × TAW) when Dr > RAW, otherwise 1. ETa = Ks × ETc.
 6. **Rain-fed result:** the deficit ratio R = 1 − ΣETa ÷ ΣETc.
 7. **Irrigation need:** the net irrigation that keeps Dr ≤ RAW. Gross = net ÷ efficiency, with efficiencies flood 0.60, sprinkler 0.75, drip 0.90 (*initial*, in configuration). Volume (m³) = mm × hectares × 10.
@@ -251,7 +251,7 @@ District vs district (up to 3 on shared axes), predicted season vs the same seas
 
 ### 7.5 Crop catalogue, suggestions and plan (D-09)
 
-- **Catalogue** (`config/crops.csv`, about 12 crops, open question): for example rice, wheat, maize, jowar, bajra, ragi, chickpea, tur, groundnut, mustard, cotton, soybean, sugarcane. For each crop: seasons, usual sowing window, Kc (initial, mid, end), stage lengths, rooting depth, depletion fraction p, suitable soil textures and a seasonal temperature range. **Every value cites its source**, such as an FAO-56 table and row.
+- **Catalogue** (`config/crops.csv`, D-24): 11 crops whose stage lengths, Kc and rooting depth are all in FAO-56 Tables 11, 12 and 22 (rice, wheat, maize, sorghum, pearl millet, groundnut, cotton, soybean, sugarcane, lentil, sunflower), read from the FAO web edition on 2026-11-29; India-specific Table 11 rows are used where they exist; ranges become midpoints, blank Kc ini takes the crop group's value. Chickpea and tur have Kc but no stage lengths in FAO-56, so they wait for a cited source. Seasons, sowing windows, soil textures and temperature ranges for eligibility are added in step 7. **Every value cites its source.**
 - **Eligibility:** the season matches, the field's soil texture is in the crop's list, and the season mean temperature is inside the crop's range.
 - **Ranking:** the eligible crops are run through the field water balance and ranked by gross irrigation need (ascending), with ties broken by R. Each suggestion shows the need (mm, m³), R and a one-line reason. When the district PSS is High or Severe, crops above the season's median need get a "high water use" badge.
 - **One-year plan:** one crop per season (Kharif, Rabi, optional Zaid), defaulting to the top-ranked crop. The user can swap crops; the annual totals and the difference from another plan update.
@@ -453,21 +453,21 @@ tests/         unit, property, pipeline (fixtures), app
 - [x] **AC-25** (FR-06) The district page shows the groundwater series, the rainfall series with IMD categories and the official category history.
 
 ### Field water balance
-- [ ] **AC-26** (FR-07) The ET0 Penman–Monteith function matches the FAO-56 chapter 4 worked examples within ±0.1 mm/day.
-- [ ] **AC-27** (FR-07) Hargreaves is used only when a Penman–Monteith input is missing, and the result names the method used.
-- [ ] **AC-28** (FR-07) The Kc curve is correct at every stage boundary for a fixture crop.
-- [ ] **AC-29** (FR-08) Every crop row has all required fields and a source for each value (schema test).
-- [ ] **AC-30** (FR-07) TAW comes from SoilGrids water retention or the FAO-56 texture table, and the source is shown; a user soil override replaces it.
-- [ ] **AC-31** (FR-07) Depletion always stays between 0 and TAW, and the water balance closes (rain + irrigation − ETa − deep percolation = change in storage, within 0.1 mm) (property test).
-- [ ] **AC-32** (FR-07) Ks equals 1 when Dr ≤ RAW and follows the FAO-56 formula otherwise (unit test).
-- [ ] **AC-33** (FR-07) R is in [0, 1]; R = 0 for a fixture where rain meets ETc every day; R never decreases when rainfall decreases (property test).
-- [ ] **AC-34** (FR-07) Gross need = net ÷ configured efficiency; 1 mm over 1 ha = 10 m³ (unit tests).
-- [ ] **AC-35** (FR-07) Past days use observed weather and future days use climatology scaled by the scenario; the result shows the split date.
-- [ ] **AC-36** (FR-07) The field stress class follows the table in section 7.2 for every combination (table-driven test).
-- [ ] **AC-37** (FR-07) A point outside India is rejected with a message; a point in a district with insufficient data still gets a field result, with the district context marked "insufficient data".
-- [ ] **AC-38** (FR-07) If a weather or soil API fails, the app retries once, then falls back to cached data or climatology with a visible notice, and never crashes (mocked failure test).
-- [ ] **AC-39** (FR-07) API responses are cached per rounded location and date range for 24 hours (*initial*).
-- [ ] **AC-40** (FR-07) Choosing rice shows the paddy limitation notice.
+- [x] **AC-26** (FR-07) The ET0 Penman–Monteith function matches the FAO-56 chapter 4 worked examples within ±0.1 mm/day.
+- [x] **AC-27** (FR-07) Hargreaves is used only when a Penman–Monteith input is missing, and the result names the method used.
+- [x] **AC-28** (FR-07) The Kc curve is correct at every stage boundary for a fixture crop.
+- [x] **AC-29** (FR-08) Every crop row has all required fields and a source for each value (schema test).
+- [x] **AC-30** (FR-07) TAW comes from SoilGrids water retention or the FAO-56 texture table, and the source is shown; a user soil override replaces it.
+- [x] **AC-31** (FR-07) Depletion always stays between 0 and TAW, and the water balance closes (rain + irrigation − ETa − deep percolation = change in storage, within 0.1 mm) (property test).
+- [x] **AC-32** (FR-07) Ks equals 1 when Dr ≤ RAW and follows the FAO-56 formula otherwise (unit test).
+- [x] **AC-33** (FR-07) R is in [0, 1]; R = 0 for a fixture where rain meets ETc every day; R never decreases when rainfall decreases (property test).
+- [x] **AC-34** (FR-07) Gross need = net ÷ configured efficiency; 1 mm over 1 ha = 10 m³ (unit tests).
+- [x] **AC-35** (FR-07) Past days use observed weather and future days use climatology scaled by the scenario; the result shows the split date.
+- [x] **AC-36** (FR-07) The field stress class follows the table in section 7.2 for every combination (table-driven test).
+- [x] **AC-37** (FR-07) A point outside India is rejected with a message; a point in a district with insufficient data still gets a field result, with the district context marked "insufficient data".
+- [x] **AC-38** (FR-07) If a weather or soil API fails, the app retries once, then falls back to cached data or climatology with a visible notice, and never crashes (mocked failure test).
+- [x] **AC-39** (FR-07) API responses are cached per rounded location and date range for 24 hours (*initial*).
+- [x] **AC-40** (FR-07) Choosing rice shows the paddy limitation notice.
 
 ### Crops, plan and conservation
 - [ ] **AC-41** (FR-08) Suggestions include only crops that meet all eligibility rules; an out-of-season crop is never suggested.
@@ -613,6 +613,8 @@ Fast tests use small fixture files, so the normal suite needs no downloads and n
 | D-20 | 2026-11-29 | District trends by the Regional Kendall test on wells with 10+ years of same-season readings (at least 3 wells) | Mann–Kendall on the yearly district median (spec 0.7); a chain of yearly paired-median changes | **Default chosen while building, to confirm.** The median mixes a network that grew from ~7 to ~30 wells per district; the chain drifted (Yadadri Bhuvanagiri: +0.38 m/yr against a per-well median of −0.02 m/yr) |
 | D-21 | 2026-11-29 | One LightGBM model per season with the monotonic rainfall constraint; quantiles from out-of-fold error quantiles per season (parallel bands); TreeSHAP from LightGBM | Three LightGBM quantile models (D-06) | **Default chosen while building, to confirm:** LightGBM refuses monotonic constraints with the quantile objective; a single model across seasons made rainfall look important just because rabi rain is small |
 | D-22 | 2026-11-29 | Stress class from the predicted seasonal change against the district's own past changes (1991–2020) | Predicted depth against past depths (D-11) | Chosen by the user: all wells read in November 2025 are newer telemetry borewells, so depths are not comparable with the dug-well history; paired changes are |
+| D-23 | 2026-11-29 | Future and missing days of a field season use the district's NASA POWER 2005–2024 daily climatology (precomputed), which is also the fallback when the weather service is down | A 20-year POWER request for each clicked point | **Default chosen while building, to confirm:** POWER's grid (about 50 km) is close to district size; a precomputed table is fast and works offline |
+| D-24 | 2026-11-29 | Crop catalogue limited to crops fully covered by FAO-56 Tables 11, 12 and 22 (11 crops), values cited row by row | Fill gaps (chickpea, tur) from memory or other crops | **Default chosen while building, to confirm:** no invented crop parameters |
 
 ## 22. Open Questions
 
@@ -654,6 +656,7 @@ Fast tests use small fixture files, so the normal suite needs no downloads and n
 | 0.7 | 2026-11-29 | Step 3 done: assessment years parsed and matched (2022–2025), district SoE mostly Safe so unit shares are needed; D-19 (no SoE feature in v1, to confirm); AC-02, AC-04 to AC-14 ticked. |
 | 0.8 | 2026-11-29 | Step 4: trends by Regional Kendall over long-record wells (D-20, to confirm); AC-23 to AC-25 ticked. |
 | 0.9 | 2026-11-29 | Step 5: one model per season with monotonic rainfall and error-quantile ranges (D-21, to confirm); stress class from the predicted change (D-22, user); data gap 2019–2021 and telemetry switch noted; split excludes incomplete years; AC-15 to AC-22 ticked. |
+| 1.0 | 2026-11-29 | Step 6: FAO-56 field water balance with cited crop and soil tables, NASA POWER weather with cache and district-climatology fallback (D-23), soil grid with town fallback, Field planner page; crop catalogue limited to FAO-56-covered crops (D-24); AC-26 to AC-40 ticked. |
 
 ## Appendix A: Original 0.1 Text (kept verbatim)
 

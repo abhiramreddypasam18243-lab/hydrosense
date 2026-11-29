@@ -11,6 +11,9 @@ page = st.navigation(
     [
         st.Page("hydrosense/app/views/map.py", title="Map", icon=":material/map:", default=True),
         st.Page("hydrosense/app/views/district.py", title="District", icon=":material/insights:"),
+        st.Page(
+            "hydrosense/app/views/field.py", title="Field planner", icon=":material/agriculture:"
+        ),
         st.Page("hydrosense/app/views/about.py", title="About & data", icon=":material/info:"),
     ]
 )

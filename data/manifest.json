@@ -66,6 +66,17 @@
     "local_path": "raw/imd/tmin"
   },
   {
+    "dataset": "nasa-power-district-daily",
+    "provider": "NASA POWER (power.larc.nasa.gov), community AG",
+    "url": "https://power.larc.nasa.gov/api/temporal/daily/point",
+    "licence": "NASA POWER data are free to use; cite NASA Langley Research Center POWER Project",
+    "variables": "daily Tmax, Tmin, RH2M, WS2M, all-sky shortwave, corrected rainfall",
+    "coverage": "one point per district (representative point), 2005-2024",
+    "downloaded_at": "2026-11-29",
+    "sha256": "a6e36d7a52fda571e10a42da503a38fe7e18664f27ba1fe1e821a09dea404611",
+    "local_path": "raw/power"
+  },
+  {
     "dataset": "soilgrids-1km-pilot",
     "provider": "ISRIC SoilGrids 2.0 (files.isric.org, data_aggregated/1000m)",
     "url": "https://files.isric.org/soilgrids/latest/data_aggregated/1000m/",

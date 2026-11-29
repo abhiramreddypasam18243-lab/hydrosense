@@ -89,6 +89,35 @@ def read_window(src_path: str, bbox: tuple[float, float, float, float], out: Pat
     return out
 
 
+def sample_grid(raw_dir: Path, step: float = 0.05):
+    """Field capacity and wilting point (m3/m3) for each layer on a regular lon/lat grid over
+    the pilot box, sampled from the 1 km windows (nearest pixel); no-data becomes NaN."""
+    import numpy as np
+    import pandas as pd
+    from rasterio.transform import rowcol
+    from rasterio.warp import transform
+
+    west, south, east, north = PILOT_BBOX
+    lats = np.round(np.arange(south, north + 1e-9, step), 4)
+    lons = np.round(np.arange(west, east + 1e-9, step), 4)
+    glon, glat = np.meshgrid(lons, lats)
+    out = pd.DataFrame({"lat": glat.ravel(), "lon": glon.ravel()})
+    folder = raw_dir / "soilgrids"
+    for var, prefix in (("wv0033", "fc"), ("wv1500", "wp")):
+        for depth in DEPTHS:
+            with rasterio.open(folder / Layer(var, depth).filename) as src:
+                data = src.read(1).astype(float)
+                xs, ys = transform("EPSG:4326", src.crs, out["lon"].tolist(), out["lat"].tolist())
+                rows, cols = rowcol(src.transform, xs, ys)
+                rows, cols = np.asarray(rows), np.asarray(cols)
+                inside = (rows >= 0) & (rows < src.height) & (cols >= 0) & (cols < src.width)
+                vals = np.full(len(out), np.nan)
+                vals[inside] = data[rows[inside], cols[inside]]
+                vals[vals == src.nodata] = np.nan
+                out[f"{prefix}_{depth}"] = vals / 1000  # 10^-3 cm3/cm3 -> m3/m3
+    return out
+
+
 def fetch_all(raw_dir: Path, log=print) -> list[Path]:
     out_dir = raw_dir / "soilgrids"
     paths = []

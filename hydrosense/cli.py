@@ -36,6 +36,33 @@ def cmd_fetch(args: argparse.Namespace) -> None:
                 local_path="raw/cgwb/gwra",
             ),
         )
+    elif args.target == "power":
+        import geopandas as gpd
+        import pandas as pd
+
+        from hydrosense.pipeline import power
+
+        districts = gpd.read_parquet(config.processed_dir() / "districts.parquet")
+        pts = districts.to_crs("EPSG:4326").geometry.representative_point()
+        centroids = pd.DataFrame(
+            {"district_id": districts["district_id"], "lat": pts.y.round(4), "lon": pts.x.round(4)}
+        )
+        out = power.fetch_districts(centroids, raw)
+        src = power.SOURCE
+        manifest.upsert(
+            Path(args.manifest),
+            manifest.ManifestEntry(
+                dataset=src.dataset,
+                provider=src.provider,
+                url=src.url,
+                licence=src.licence,
+                variables=src.variables,
+                coverage=src.coverage,
+                downloaded_at=dt.date.today().isoformat(),
+                sha256=manifest.sha256_tree(out),
+                local_path="raw/power",
+            ),
+        )
     elif args.target == "soil":
         from hydrosense.pipeline import soil
 
@@ -160,6 +187,22 @@ def cmd_build(args: argparse.Namespace) -> None:
         report["assessments"] = build.build_assessments(
             Path(args.raw), districts, processed, crosswalk
         )
+    raw = Path(args.raw)
+    if args.only in (None, "soil") and (raw / "soilgrids").exists():
+        from hydrosense.pipeline import soil
+
+        grid = soil.sample_grid(raw)
+        grid.to_parquet(processed / "soil_grid.parquet", index=False)
+        report["soil"] = {
+            "grid_points": int(len(grid)),
+            "points_with_data": int(grid["fc_0-5cm"].notna().sum()),
+        }
+    if args.only in (None, "power") and (raw / "power").exists():
+        from hydrosense.pipeline import power
+
+        clim = power.build_climatology(raw)
+        clim.to_parquet(processed / "power_climatology.parquet", index=False)
+        report["power"] = {"districts": int(clim["district_id"].nunique()), "rows": int(len(clim))}
     build.write_qc(report, qc_path)
     print(json.dumps(report, indent=2))
 
@@ -262,7 +305,7 @@ def main(argv: list[str] | None = None) -> None:
     sub = parser.add_subparsers(dest="command", required=True)
 
     f = sub.add_parser("fetch", help="download raw data into data/raw and record it")
-    f.add_argument("target", choices=["boundaries", "wells", "imd", "assessments", "soil"])
+    f.add_argument("target", choices=["boundaries", "wells", "imd", "assessments", "soil", "power"])
     f.add_argument("--raw", default=str(config.raw_dir()))
     f.add_argument("--manifest", default=str(config.MANIFEST))
     f.add_argument("--start", type=int, default=1994, help="first year")
@@ -285,7 +328,7 @@ def main(argv: list[str] | None = None) -> None:
     p.set_defaults(func=cmd_boundaries)
 
     b = sub.add_parser("build", help="raw -> processed tables and QC report (AC-02, AC-12)")
-    b.add_argument("--only", choices=["climate", "wells", "trends", "assessments"])
+    b.add_argument("--only", choices=["climate", "wells", "trends", "assessments", "soil", "power"])
     b.add_argument("--raw", default=str(config.raw_dir()))
     b.add_argument("--processed", default=str(config.processed_dir()))
     b.add_argument("--qc", help="QC report path (default data/qc_report.json in the repo)")

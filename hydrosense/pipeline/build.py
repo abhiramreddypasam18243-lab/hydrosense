@@ -201,6 +201,9 @@ def export_history(processed: Path, artefacts: Path) -> dict:
     sizes = {}
     for src, dst in EXPORT_TABLES.items():
         pd.read_parquet(processed / src).to_parquet(artefacts / dst, index=False)
+    for optional in ("soil_grid.parquet", "power_climatology.parquet"):  # field planner (step 6)
+        if (processed / optional).exists():
+            pd.read_parquet(processed / optional).to_parquet(artefacts / optional, index=False)
     rain = pd.read_parquet(processed / "climate_district_window.parquet")
     rain = rain[rain["variable"] == "rain"][
         ["district_id", "water_year", "window", "value", "normal", "anomaly_pct", "imd_category"]

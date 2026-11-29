@@ -182,3 +182,42 @@ def test_district_page_shows_next_season_prediction(artefacts):
     values = [m.value for m in at.metric]
     assert "10.5 m" in values and "Normal" in values
     assert any("Scenario" in df.value.columns for df in at.dataframe)
+
+
+@pytest.fixture
+def field_artefacts(artefacts, monkeypatch):
+    from tests.test_field_soil import grid
+    from tests.test_season import GEO, climatology, observed_fetch
+
+    (artefacts / "districts.geojson").write_text(json.dumps(GEO), encoding="utf-8")
+    grid().to_parquet(artefacts / "soil_grid.parquet")
+    climatology().to_parquet(artefacts / "power_climatology.parquet")
+    from hydrosense.field import weather
+
+    monkeypatch.setattr(weather, "fetch_daily", observed_fetch())
+    return artefacts
+
+
+def test_field_planner_renders_without_data(tmp_path, monkeypatch):
+    monkeypatch.setenv("HYDROSENSE_ARTEFACTS", str(tmp_path / "missing"))
+    at = AppTest.from_file(str(ROOT / "hydrosense/app/views/field.py"), default_timeout=30).run()
+    assert not at.exception
+
+
+def test_field_planner_calculates_a_field(field_artefacts):
+    at = AppTest.from_file(str(ROOT / "hydrosense/app/views/field.py"), default_timeout=60).run()
+    at.number_input[0].set_value(17.05)
+    at.number_input[1].set_value(78.05)
+    at.button[0].click().run()
+    assert not at.exception
+    labels = [m.label for m in at.metric]
+    assert "Field stress" in labels and "Crop water need (ETc)" in labels
+
+
+def test_field_planner_rejects_a_point_outside(field_artefacts):
+    at = AppTest.from_file(str(ROOT / "hydrosense/app/views/field.py"), default_timeout=60).run()
+    at.number_input[0].set_value(19.9)
+    at.number_input[1].set_value(84.7)
+    at.button[0].click().run()
+    assert not at.exception
+    assert any("outside" in e.value for e in at.error)

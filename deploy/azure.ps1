@@ -69,7 +69,7 @@ New-Item -ItemType Directory -Force -Path (Join-Path $root "static") | Out-Null
 Set-Content -Path (Join-Path $root "static\build.json") -Value "{`"build`": `"$build`"}" -Encoding ascii
 $stage = Join-Path $env:TEMP "hydrosense-deploy"
 $zip = Join-Path $env:TEMP "hydrosense-deploy.zip"
-$items = @("streamlit_app.py", "requirements.txt", ".streamlit", "hydrosense", "artefacts", "static", "data\manifest.json")
+$items = @("streamlit_app.py", "requirements.txt", ".streamlit", "hydrosense", "config", "artefacts", "static", "data\manifest.json")
 for ($try = 1; $try -le 5; $try++) {
   try {
     if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }

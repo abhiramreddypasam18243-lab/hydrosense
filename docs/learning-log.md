@@ -172,3 +172,35 @@
 - 15 districts have no May 2026 prediction because fewer than 3 wells were read there in
   November 2025. The app says "insufficient data" instead of guessing; adding the telemetry
   history of nearby districts would be a model change, not a display fix.
+
+## Step 6: field water balance (FAO-56)
+
+**What was built**
+- `domain/fao56.py`: Penman–Monteith ET0 with every intermediate quantity, and Hargreaves as the
+  fallback. `domain/waterbalance.py`: Kc curve, TAW and RAW, Ks, the daily root-zone balance,
+  irrigation, efficiencies and the field stress table.
+- `config/crops.csv` (11 crops) and `config/soil_textures.csv` (9 textures), every value cited to
+  an FAO-56 table row read from the FAO web edition.
+- NASA POWER client with a 24-hour cache and one retry; district climatology 2005–2024; a 0.05°
+  soil grid from SoilGrids; the season engine; the Field planner page.
+
+**Why it is designed this way**
+- *Penman–Monteith, step by step.* ET0 = [0.408 Δ (Rn − G) + γ 900/(T+273) u2 (es − ea)] /
+  [Δ + γ (1 + 0.34 u2)]: an energy term (sunshine) plus an air term (dry, windy air).
+  FAO-56 Example 18 (Brussels, 6 July) gives 2.81 + 1.07 = 3.9 mm/day; the tests check every
+  intermediate value (Δ 0.122, γ 0.0666, Ra 41.09, Rn 13.28), not just the answer.
+- *Kc curve.* A crop uses little water as a seedling and most at full canopy: maize Kc 0.30 for
+  20 days, rising to 1.20 over 35 days, flat for 40, falling to 0.475 over 30. Crop need ETc =
+  Kc × ET0.
+- *Soil bucket.* TAW = 1000 (θFC − θWP) Zr: with field capacity 0.28, wilting point 0.19 and
+  roots to 1.35 m, the soil holds 1000 × 0.09 × 1.35 ≈ 122 mm the crop can use. Above RAW
+  (p × TAW) the crop starts to suffer: Ks = (TAW − Dr) / ((1 − p) TAW).
+- *Water must balance.* rain + irrigation − ET − drainage = change in soil storage; a property
+  test checks it on 80 random seasons to 0.1 mm.
+- *No invented crop numbers.* Chickpea and tur have FAO-56 crop coefficients but no stage
+  lengths, so they are left out until a cited source is found.
+
+**One thing that could go wrong**
+- My own test expected irrigation to equal the whole crop need when there is no rain (480 mm),
+  but the code gave 462 mm. The code was right: the crop also used 18 mm of soil water that was
+  left depleted at harvest. The test now derives the answer from the water balance itself.

@@ -10,6 +10,7 @@ RUN pip install -r requirements.txt
 COPY streamlit_app.py ./
 COPY .streamlit ./.streamlit
 COPY hydrosense ./hydrosense
+COPY config ./config
 COPY artefacts ./artefacts
 COPY static ./static
 COPY data/manifest.json ./data/manifest.json
