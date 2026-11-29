@@ -140,6 +140,25 @@ def build_assessments(
         assessments.derived_category(s) if pd.notna(s) else None for s in table["soe_pct"]
     ]
     table.to_parquet(out_dir / "gwra_district.parquet", index=False)
+
+    # Annexure III-B unit counts for the years that use the current districts (D-17).
+    unit_frames = []
+    for year in current_years:
+        path = assessments.path_for(raw_dir, year, "main")
+        units = assessments.parse_unit_pdf(path, year)
+        if not units.empty:
+            unit_frames.append(units)
+    units_rows, units_inconsistent = 0, 0
+    if unit_frames:
+        units = pd.concat(unit_frames, ignore_index=True)
+        m_units, _ = assessments.match_districts(
+            units[["state", "district_name"]],
+            districts[["district_id", "name", "state"]],
+            crosswalk,
+        )
+        units["district_id"] = m_units["district_id"].to_numpy()
+        units.to_parquet(out_dir / "gwra_units.parquet", index=False)
+        units_rows, units_inconsistent = len(units), int((~units["consistent"]).sum())
     unmatched = sorted(
         {
             (s, n)
@@ -154,6 +173,8 @@ def build_assessments(
         "years_matching_current_districts": current_years,
         "rows": int(len(table)),
         "rows_inconsistent": int((~table["consistent"]).sum()),
+        "unit_count_rows": int(units_rows),
+        "unit_count_rows_inconsistent": units_inconsistent,
         "unmatched_names_in_current_years": [list(u) for u in unmatched],
     }
 
@@ -188,12 +209,62 @@ def export_history(processed: Path, artefacts: Path) -> dict:
     gwra_path = processed / "gwra_district.parquet"
     if gwra_path.exists():
         gwra = pd.read_parquet(gwra_path).dropna(subset=["district_id"])
-        gwra[
+        official = gwra[
             ["district_id", "year", "soe_pct", "derived_category", "extraction", "resource"]
-        ].to_parquet(artefacts / "official_soe.parquet", index=False)
-    for f in sorted(artefacts.glob("*")):
-        sizes[f.name] = round(f.stat().st_size / 1e6, 3)
+        ]
+        units_path = processed / "gwra_units.parquet"
+        if units_path.exists():
+            units = pd.read_parquet(units_path).dropna(subset=["district_id"])
+            units = units[units["consistent"]]  # a row that fails its own check is left blank
+            cols = [
+                "district_id",
+                "year",
+                "total_units",
+                "safe",
+                "semi_critical",
+                "critical",
+                "over_exploited",
+                "saline",
+                "share_critical_oe",
+            ]
+            official = official.merge(units[cols], on=["district_id", "year"], how="left")
+        official.to_parquet(artefacts / "official_soe.parquet", index=False)
+    model_dir = processed / "model"
+    if (model_dir / "registry.json").exists():
+        sizes_note = export_predictions(processed, artefacts)
+        sizes.update(sizes_note)
+    for f in sorted(p for p in artefacts.rglob("*") if p.is_file()):
+        sizes[f.relative_to(artefacts).as_posix()] = round(f.stat().st_size / 1e6, 3)
     return sizes
+
+
+def export_predictions(processed: Path, artefacts: Path) -> dict:
+    """Next-season predictions under the three rainfall scenarios (AC-22)."""
+    import json as _json
+
+    from hydrosense.models import district, forecast
+
+    model = district.load(processed / "model")
+    districts = gpd.read_parquet(processed / "districts.parquet")
+    points = districts.to_crs("EPSG:4326").geometry.representative_point()
+    centroids = pd.DataFrame(
+        {
+            "district_id": districts["district_id"],
+            "lat": points.y.round(4),
+            "lon": points.x.round(4),
+        }
+    )
+    out = forecast.forecast(
+        model,
+        pd.read_parquet(processed / "district_season_gw.parquet"),
+        pd.read_parquet(processed / "gw_changes.parquet"),
+        pd.read_parquet(processed / "climate_district_window.parquet"),
+        centroids,
+    )
+    entry = _json.loads((processed / "model" / "registry.json").read_text("utf-8"))
+    out["model_version"] = entry["version"]
+    out.to_parquet(artefacts / "predictions.parquet", index=False)
+    return {}
 
 
 def write_qc(report: dict, path: Path) -> None:

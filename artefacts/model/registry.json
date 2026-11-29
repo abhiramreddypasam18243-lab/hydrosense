@@ -1,0 +1,93 @@
+{
+  "version": "8d486375162c",
+  "trained_at": "2026-11-29T09:57:41+00:00",
+  "data_hash": "01a933e74792fa5e541a92709a2be6a686655983de05848b6dc17a0b04b363e8",
+  "rows": 3173,
+  "features": [
+    "last_depth_m",
+    "depth_same_season_last_year_m",
+    "change_last_year_m",
+    "offseason_depth_m",
+    "prev_window_rain_anomaly_pct",
+    "longterm_mean_depth_m",
+    "lat",
+    "lon",
+    "window_rain_mm",
+    "window_rain_anomaly_pct",
+    "window_tmax_anomaly_c",
+    "window_tmin_anomaly_c"
+  ],
+  "params": {
+    "objective": "regression",
+    "learning_rate": 0.05,
+    "num_leaves": 15,
+    "min_data_in_leaf": 20,
+    "feature_fraction": 0.9,
+    "lambda_l2": 1.0,
+    "num_boost_round": 300,
+    "seed": 42,
+    "deterministic": true,
+    "force_row_wise": true,
+    "num_threads": 1,
+    "verbose": -1
+  },
+  "monotone": {
+    "window_rain_mm": -1,
+    "window_rain_anomaly_pct": -1
+  },
+  "residual_quantiles": {
+    "pre": {
+      "0.1": -1.161882675676014,
+      "0.5": -0.030693711806016266,
+      "0.9": 1.220692347771505
+    },
+    "post": {
+      "0.1": -1.5097362935488947,
+      "0.5": 0.04709121529143667,
+      "0.9": 1.4916244195068975
+    }
+  },
+  "metrics": {
+    "split": {
+      "train": [
+        1994,
+        1995,
+        1996,
+        1997,
+        1998,
+        1999,
+        2000,
+        2001,
+        2002,
+        2003,
+        2004,
+        2005,
+        2006,
+        2007,
+        2008,
+        2009,
+        2010,
+        2011,
+        2012,
+        2013,
+        2014,
+        2015,
+        2016
+      ],
+      "val": [
+        2017,
+        2018
+      ],
+      "test": [
+        2022,
+        2023,
+        2024
+      ]
+    },
+    "val_rows": 236,
+    "val_mae_m": 0.7465545961818313,
+    "val_mae_persistence_m": 1.586345338983051,
+    "val_coverage_80": 0.8050847457627118,
+    "note": "fixed parameters; test years not used (step 10 evaluates them once)"
+  }
+}

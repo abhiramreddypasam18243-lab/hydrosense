@@ -1,6 +1,6 @@
 # SPEC.md: HydroSense (Water Scarcity and Agricultural Water Stress Prediction for India)
 
-**Version:** 0.8 (changes in section 24; the original 0.1 text is in Appendix A)
+**Version:** 0.9 (changes in section 24; the original 0.1 text is in Appendix A)
 **Last updated:** 2026-11-29
 **Methodology:** Spec-Driven Development. Every requirement has an ID, and every acceptance criterion (AC) becomes at least one automated test or one recorded measurement.
 
@@ -144,6 +144,7 @@ The crop water demand for a soil and crop is **calculated** (section 7.2), not e
 - *Boundaries:* the LGD district file (D-15) has the 2022 set of 26 Andhra Pradesh districts and Telangana's 33, with LGD codes. Andhra Pradesh created two more districts (Polavaram, Markapuram) in December 2025; no open boundary file has them yet.
 - *Groundwater:* India-WRIS has a public API (`https://indiawris.gov.in/Dataset/Ground%20Water%20Level`, no key) returning per-well depth, coordinates and dates, with CGWB manual readings four times a year from 1994 and 6-hourly telemetry in recent years. It expects pre-2022 district names, and some stations carry the wrong district label, so every well is placed by its coordinates (point in polygon). Its licence terms are not stated. Telemetric stations report depth below ground as a **negative** number (98.7% of telemetric readings negative, median −7.3 m; manual readings 0.3%, median +4.5 m), so their sign is flipped to the manual convention.
 - *CGWB:* yearbooks and the groundwater resource assessments (2004 to 2025) are PDFs only; table rows wrap, so they are read with pdfplumber by cell position (D-18), and every row is checked against its own columns (SoE = extraction ÷ extractable resource). Parsed: 2009 and 2011 (22 districts of undivided Andhra Pradesh), 2013 (13 + 9), 2017 (13 + 31), 2022–2025 (the current 26 + 33, matched to the boundaries through `config/name_crosswalk.csv`); all 346 rows self-consistent. The 2004 report is scanned (no text) and the 2020 table could not be read. At district level 56 of 59 districts are Safe in 2025: averages hide stressed mandals, so the share of critical and over-exploited units (Annexure III-B) belongs in the official layer.
+- *Data gap:* there are no May 2020 targets, no readings for water year 2020 and no November 2021 targets (probably COVID-era field disruption); since 2023 nearly all readings are telemetry (all 682 wells read in November 2025).
 - *IMD:* gridded rainfall (0.25°) and temperature (1°) download for 1901 to 2025 through the URLs that `imdlib` uses; cite Pai et al. (2014).
 - *SoilGrids:* WCS fails on the server; texture tiles (250 m) and water-retention layers (1 km and 5 km only) download from `files.isric.org` (CC BY 4.0). The 1 km files answer HTTP range requests, so only the pilot window is read. Built-up areas (town centres) and water bodies are no-data in SoilGrids, so a field there needs a fallback (nearest valid pixel or the texture table).
 - *Raw data location:* raw and processed data live outside the repository and outside OneDrive (`HYDROSENSE_DATA`, here `C:\Users\abhir\hydrosense-data`); manifest paths are relative to it.
@@ -203,9 +204,9 @@ Commands (one CLI, each step idempotent):
   - long-term mean depth for the district and season
   - (not in v1, D-19) official category and SoE: a consistent history for the current districts exists only from 2022
   - district centroid latitude and longitude, target season flag
-- **Model:** LightGBM gradient-boosted trees, with three quantile models (0.1, 0.5, 0.9) giving the median and an 80% range. If the quantiles cross, they are sorted.
+- **Model (D-21):** one LightGBM model per target season (May, November), squared-error loss, so each has its own baseline. LightGBM forbids monotonic constraints with its quantile objective, so the 0.1, 0.5 and 0.9 quantiles are the central estimate plus the empirical quantiles of its out-of-fold errors (folds of whole water years), per season. The three bands are parallel shifts, so they never cross and all stay monotonic in rainfall.
 - **Monotonic constraint (D-08):** more window rainfall can never give a deeper predicted water level (constraint −1 on the rainfall features).
-- **Stress class (PSS, D-11):** the percentile of the predicted median depth within the district's same-season depths in the base period:
+- **Stress class (PSS, D-11 updated by D-22):** the percentile of the predicted median seasonal **change** within the district's own paired-well changes for the same season in the base period (a bigger May decline or a weaker November recharge than usual is stress). Depths are not compared, because the network moved from shallow dug wells to deeper telemetry borewells:
 
   | Percentile | Class |
   | --- | --- |
@@ -215,7 +216,7 @@ Commands (one CLI, each step idempotent):
   | ≥ 95 | Severe |
 
   The official CGWB category is **not** derived from the prediction. It depends on extraction, which is not predicted, so it is shown as its own layer.
-- **Key factors:** SHAP TreeExplainer on the median model. The top three features by absolute SHAP value are shown in plain words with a direction ("monsoon rainfall 23% below normal → deeper by 1.4 m").
+- **Key factors:** TreeSHAP contributions from LightGBM (`pred_contrib`, the same algorithm as SHAP's TreeExplainer) on the season's model; the median offset is part of the base value, so contributions plus base value equal the median exactly. The top three by absolute value are shown in plain words with a direction ("monsoon rainfall 23% below normal → deeper by 1.4 m").
 
 ### 7.2 Field water balance (D-03, D-12)
 
@@ -283,7 +284,7 @@ Templated sentences filled from results, for example: *"Predicted pre-monsoon de
 ## 9. Evaluation Design (D-07)
 
 ### 9.1 Split
-- By **water year**, never shuffled. Test = the last 3 complete water years with data, validation = the 2 years before them, train = all earlier years.
+- By **water year**, never shuffled. Test = the last 3 complete water years with data (both targets present), validation = the 2 complete years before them, train = all earlier years. Incomplete years in between (2019–2021, see section 4) are in none of the three.
 - Hyperparameters are tuned on validation only. The test set is used **once**, on the frozen configuration, whose hash is recorded.
 
 ### 9.2 Systems compared
@@ -352,7 +353,7 @@ Stored as Parquet and queried with DuckDB.
                      └── field planner ──► NASA POWER / SoilGrids (cached; fallback to climatology)
 ```
 
-**Technology stack (D-10):** Python 3.12, pandas, GeoPandas, xarray, `imdlib`, LightGBM, SHAP, `pymannkendall`, DuckDB and Parquet, Streamlit with pydeck or Plotly maps, rasterio (pipeline only, D-16), pytest, ruff, GitHub Actions; hosted on Azure App Service (Linux).
+**Technology stack (D-10):** Python 3.12, pandas, GeoPandas, xarray, `imdlib`, LightGBM, SHAP, `pymannkendall`, DuckDB and Parquet, Streamlit with pydeck or Plotly maps, rasterio and pdfplumber (pipeline only, D-16, D-18), LightGBM with its built-in TreeSHAP, pytest, ruff, GitHub Actions; hosted on Azure App Service (Linux).
 
 **Code layout:**
 ```
@@ -437,14 +438,14 @@ tests/         unit, property, pipeline (fixtures), app
 ### District model
 - [x] **AC-13** (FR-03) The leakage guard fails the build if any non-scenario feature is dated on or after the target reading date (test with a planted leak).
 - [x] **AC-14** (FR-03) No assessment-derived model feature in v1 (D-19); if one is added later, it uses only assessments published before the target year.
-- [ ] **AC-15** (FR-03) The model outputs the 0.1, 0.5 and 0.9 quantiles of Δ; level = last median + Δ; q10 ≤ q50 ≤ q90 always (property test).
-- [ ] **AC-16** (FR-03) Lowering window rainfall never gives a shallower predicted median depth (property test over 200 random rows and a grid of rainfall values).
-- [ ] **AC-17** (FR-03) Training twice with the same data and seed gives identical predictions.
-- [ ] **AC-18** (FR-03) Each trained model has a registry entry: version, data hash, features, parameters, metrics.
-- [ ] **AC-19** (FR-04) PSS classes at the boundaries: 69.9 → Normal, 70 → Moderate, 85 → High, 95 → Severe; fewer than 10 years of history → "insufficient history".
-- [ ] **AC-20** (FR-04) The official category is shown only from assessments and is never derived from a prediction.
-- [ ] **AC-21** (FR-05) Each prediction lists its top three SHAP factors with plain-language labels and directions; the base value plus the SHAP values equals the prediction within 1e-6.
-- [ ] **AC-22** (FR-03) Artefacts contain predictions for every district with data for the next season under baseline, −20% and +20% rainfall.
+- [x] **AC-15** (FR-03) The model outputs the 0.1, 0.5 and 0.9 quantiles of Δ; level = last median + Δ; q10 ≤ q50 ≤ q90 always (property test).
+- [x] **AC-16** (FR-03) Lowering window rainfall never gives a shallower predicted median depth (property test over 200 random rows and a grid of rainfall values).
+- [x] **AC-17** (FR-03) Training twice with the same data and seed gives identical predictions.
+- [x] **AC-18** (FR-03) Each trained model has a registry entry: version, data hash, features, parameters, metrics.
+- [x] **AC-19** (FR-04) PSS classes at the boundaries: 69.9 → Normal, 70 → Moderate, 85 → High, 95 → Severe; fewer than 10 years of history → "insufficient history".
+- [x] **AC-20** (FR-04) The official category is shown only from assessments and is never derived from a prediction.
+- [x] **AC-21** (FR-05) Each prediction lists its top three SHAP factors with plain-language labels and directions; the base value plus the SHAP values equals the prediction within 1e-6.
+- [x] **AC-22** (FR-03) Artefacts contain predictions for every district with data for the next season under baseline, −20% and +20% rainfall.
 
 ### Trends and historic analysis
 - [x] **AC-23** (FR-06) A synthetic series falling 0.5 m/year with noise (fixed seed) gives a Sen's slope of 0.5 ± 0.05 and p < 0.05; a flat series with noise gives "No significant trend".
@@ -610,6 +611,8 @@ Fast tests use small fixture files, so the normal suite needs no downloads and n
 | D-18 | 2026-11-29 | Add pdfplumber to the pipeline (not the app) to read the CGWB assessment tables by cell position | Plain text extraction; hand entry | Chosen by the user: wrapped rows otherwise land on the wrong district |
 | D-19 | 2026-11-29 | CGWB stage of extraction is a map layer, not a model feature, in v1 | Map older (undivided or pre-2022) district values onto current districts | **Default chosen while building, to confirm:** consistent history for the current districts starts in 2022, so the feature would be missing for almost all training rows; spreading one old district's value over several new ones would be guesswork |
 | D-20 | 2026-11-29 | District trends by the Regional Kendall test on wells with 10+ years of same-season readings (at least 3 wells) | Mann–Kendall on the yearly district median (spec 0.7); a chain of yearly paired-median changes | **Default chosen while building, to confirm.** The median mixes a network that grew from ~7 to ~30 wells per district; the chain drifted (Yadadri Bhuvanagiri: +0.38 m/yr against a per-well median of −0.02 m/yr) |
+| D-21 | 2026-11-29 | One LightGBM model per season with the monotonic rainfall constraint; quantiles from out-of-fold error quantiles per season (parallel bands); TreeSHAP from LightGBM | Three LightGBM quantile models (D-06) | **Default chosen while building, to confirm:** LightGBM refuses monotonic constraints with the quantile objective; a single model across seasons made rainfall look important just because rabi rain is small |
+| D-22 | 2026-11-29 | Stress class from the predicted seasonal change against the district's own past changes (1991–2020) | Predicted depth against past depths (D-11) | Chosen by the user: all wells read in November 2025 are newer telemetry borewells, so depths are not comparable with the dug-well history; paired changes are |
 
 ## 22. Open Questions
 
@@ -650,6 +653,7 @@ Fast tests use small fixture files, so the normal suite needs no downloads and n
 | 0.6 | 2026-11-29 | Step 3 so far: telemetry sign convention, physical depth range and telemetry monthly median added to QC; prediction date defined; off-season reading before the window (not January and August both); D-17 district official layer (derived category), D-18 pdfplumber. |
 | 0.7 | 2026-11-29 | Step 3 done: assessment years parsed and matched (2022–2025), district SoE mostly Safe so unit shares are needed; D-19 (no SoE feature in v1, to confirm); AC-02, AC-04 to AC-14 ticked. |
 | 0.8 | 2026-11-29 | Step 4: trends by Regional Kendall over long-record wells (D-20, to confirm); AC-23 to AC-25 ticked. |
+| 0.9 | 2026-11-29 | Step 5: one model per season with monotonic rainfall and error-quantile ranges (D-21, to confirm); stress class from the predicted change (D-22, user); data gap 2019–2021 and telemetry switch noted; split excludes incomplete years; AC-15 to AC-22 ticked. |
 
 ## Appendix A: Original 0.1 Text (kept verbatim)
 

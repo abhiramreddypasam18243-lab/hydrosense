@@ -135,3 +135,40 @@
   yearly medians, each from 3–6 wells, drifts. A screenshot exposed it; a test with pure-noise
   wells now guards against drift. Wells are treated as independent, so p-values are somewhat
   optimistic when nearby wells move together.
+
+## Step 5: district model, stress classes, key factors, official layer
+
+**What was built**
+- `hydro train`: one LightGBM model per season (May, November) predicting the change in depth to
+  the next reading, with a registry entry (version, data hash, features, parameters, metrics).
+  `hydro export` writes next-season predictions (May 2026) for normal, −20% and +20% rainfall.
+- Stress classes, key factors, the CGWB mandal-category counts (Annexure III-B), and a map with
+  four layers plus a "Next reading" block on the District page.
+- Validation (2017–2018, test years untouched): mean error 0.75 m against 1.59 m for
+  persistence; the 80% range contained the truth 80.5% of the time.
+
+**Why it is designed this way**
+- *Monotonic rainfall.* A plain tree model can learn a wiggle where a little less rain predicts
+  shallower water. The constraint forbids it: every split on rainfall must keep "more rain →
+  no deeper". LightGBM refuses this constraint with its quantile loss, so the range comes from
+  the model's own errors instead: fit on four blocks of years, predict the fifth, collect the
+  errors, and take their 10th, 50th and 90th percentiles. Example: if the November errors'
+  10th and 90th percentiles are −1.1 m and +1.0 m, a central change of −2.0 m gets the range
+  −3.1 to −1.0 m. The bands are parallel shifts, so they cannot cross.
+- *One model per season.* With a single model, normal rabi rain (about 80 mm) looked like a
+  drought next to monsoon rain (about 700 mm) and showed up as a top factor. Per season, each
+  factor is measured against a typical May or a typical November.
+- *TreeSHAP.* For one prediction, the contributions plus the base value add up exactly to it,
+  so "depth at last reading → shallower by 0.5 m" is an exact share of the prediction.
+- *Classify the change, not the depth (D-22).* Every well read in November 2025 is a telemetry
+  borewell; the 1991–2020 depths come mostly from shallow dug wells. Paired changes compare a
+  well with itself, so "a bigger May decline than 85% of past Mays" is fair; "deeper than 85% of
+  past depths" would partly measure the network change.
+- *Mandal counts.* District averages hide stress (Hyderabad 2025: 98% stage of extraction, but
+  15 of 16 mandals Critical or Over-exploited). Each count row is checked: categories must add
+  up to the total; a 2022 row with an empty total cell was flagged and left blank.
+
+**One thing that could go wrong**
+- 15 districts have no May 2026 prediction because fewer than 3 wells were read there in
+  November 2025. The app says "insufficient data" instead of guessing; adding the telemetry
+  history of nearby districts would be a model change, not a display fix.

@@ -34,6 +34,37 @@ IMD_COLORS = {
 }
 
 
+# Predicted seasonal stress (sequential, light to dark; colour-blind safe) and grey for no data.
+PSS_COLORS = {
+    "Normal": "#8CC5B8",
+    "Moderate": "#F2C14E",
+    "High": "#E07A3F",
+    "Severe": "#9E2A2B",
+    "Insufficient data": "#D5D9DC",
+}
+SHARE_COLORS = {
+    "None": "#E8F1F3",
+    "Up to 10%": "#FDE3B5",
+    "10–25%": "#F6B26B",
+    "25–50%": "#E06C3C",
+    "Over 50%": "#9E2A2B",
+    "Insufficient data": "#C9D3D9",
+}
+TREND_COLORS = {
+    "Rising water table": "#2A9D8F",
+    "No significant trend": "#DCE4E8",
+    "Falling water table": "#B5651D",
+    "Insufficient history": "#C9D3D9",
+}
+
+
+def season_label(water_year: int, season: str) -> str:
+    """'May 2026 (pre-monsoon)' for water year 2025 'pre'; November stays in its own year."""
+    if season == "pre":
+        return f"May {water_year + 1} (pre-monsoon)"
+    return f"November {water_year} (post-monsoon)"
+
+
 def artefacts_dir() -> Path:
     return Path(os.environ.get("HYDROSENSE_ARTEFACTS", ROOT / "artefacts"))
 

@@ -119,6 +119,63 @@ def parse_table(table: list[list], state: str, year: int) -> pd.DataFrame:
     return pd.DataFrame(records)
 
 
+UNIT_COLUMNS = ["safe", "semi_critical", "critical", "over_exploited", "saline"]
+
+
+def parse_unit_table(table: list[list], state: str, year: int) -> pd.DataFrame:
+    """Annexure III-B: number of assessment units (mandals) per category for each district.
+
+    Layout after the name: total, then (number, %) for Safe, Semi-critical, Critical,
+    Over-exploited, Saline; blank cells are 0. Each row is checked: whole numbers that add up to
+    the total. A table where most rows fail (for example volumes) is rejected."""
+    rows = district_rows(table)
+    records = []
+    for sno, name, nums in rows:
+        if len(nums) < 11:
+            continue
+        vals = [0.0 if v is None else v for v in nums[:11]]
+        total, counts = vals[0], vals[1::2][: len(UNIT_COLUMNS)]
+        whole = all(float(c).is_integer() for c in [total, *counts])
+        consistent = bool(whole and total > 0 and abs(sum(counts) - total) < 1e-9)
+        rec = {
+            "year": year,
+            "state": state,
+            "s_no": sno,
+            "district_name": name,
+            "total_units": int(total) if whole else total,
+            "consistent": consistent,
+        }
+        rec.update({c: int(n) if whole else n for c, n in zip(UNIT_COLUMNS, counts, strict=True)})
+        rec["share_critical_oe"] = (
+            (rec["critical"] + rec["over_exploited"]) / total if total else None
+        )
+        records.append(rec)
+    df = pd.DataFrame(records)
+    if df.empty or df["consistent"].mean() < MIN_CONSISTENT_SHARE:
+        raise ValueError("not a unit-count table (counts are not whole numbers adding to totals)")
+    return df
+
+
+def parse_unit_pdf(pdf_path: Path, year: int) -> pd.DataFrame:
+    """All Annexure III-B rows for the pilot states in one assessment PDF."""
+    import pdfplumber
+
+    frames = []
+    with pdfplumber.open(pdf_path) as pdf:
+        for page_no, state in find_table_pages(pdf_path, must=("Safe", "District", "Total")):
+            for table in pdf.pages[page_no].extract_tables():
+                if len(district_rows(table)) < 3:
+                    continue
+                try:
+                    frames.append(parse_unit_table(table, state, year).assign(page=page_no + 1))
+                except ValueError:
+                    continue
+    if not frames:
+        return pd.DataFrame()
+    out = pd.concat(frames, ignore_index=True)
+    return out.drop_duplicates(subset=["state", "district_name"], keep="first")
+
+
 def derived_category(soe_pct: float) -> str:
     """CGWB's assessment-unit thresholds applied to a district's SoE (labelled derived, D-17)."""
     if soe_pct <= 70:
@@ -149,7 +206,9 @@ def match_districts(
     return out, unmatched
 
 
-def find_table_pages(pdf_path: Path) -> list[tuple[int, str]]:
+def find_table_pages(
+    pdf_path: Path, must: tuple[str, ...] = ("Stage", "District")
+) -> list[tuple[int, str]]:
     """Pages with a district SoE table for a pilot state (fast text scan with pypdfium2)."""
     import pypdfium2
 
@@ -158,7 +217,7 @@ def find_table_pages(pdf_path: Path) -> list[tuple[int, str]]:
     try:
         for i in range(len(pdf)):
             text = pdf[i].get_textpage().get_text_range()
-            if "Stage" not in text or "District" not in text:
+            if not all(word.upper() in text.upper() for word in must):
                 continue
             upper = text.upper()
             states = [s for heading, s in PILOT_STATE_HEADINGS.items() if heading in upper]

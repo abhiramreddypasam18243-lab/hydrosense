@@ -1,5 +1,7 @@
 """District page: groundwater history, trends, rainfall and official stage of extraction (AC-25)."""
 
+import json
+
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
@@ -66,6 +68,62 @@ for col, season, title in (
             "only with itself, so wells joining or leaving the network do not create false trends."
         ),
     )
+
+# Next-season prediction --------------------------------------------------------------------
+pred = common.load_table("predictions.parquet")
+p = None if pred is None else pred[pred.district_id == district].set_index("scenario")
+if p is not None and not p.empty:
+    when = common.season_label(int(p["water_year"].iloc[0]), p["season"].iloc[0])
+    st.subheader(f"Next reading: {when}")
+    if "baseline" not in p.index or pd.isna(p.loc["baseline", "level_q50"]):
+        st.info("Insufficient data: the latest reading has fewer than 3 wells, so no prediction.")
+    else:
+        b = p.loc["baseline"]
+        c1, c2, c3 = st.columns(3)
+        c1.metric(
+            "Predicted depth (normal rainfall)",
+            f"{b.level_q50:.1f} m",
+            help=f"80% range {b.level_q10:.1f}–{b.level_q90:.1f} m below ground.",
+        )
+        c2.metric(
+            "Change from the last reading",
+            f"{b.q50:+.1f} m",
+            f"{b.q50:+.1f} m ({'deeper' if b.q50 > 0 else 'shallower'})",
+            delta_color="inverse",
+            help=f"Last reading: {b.last_depth_m:.1f} m (district median).",
+        )
+        c3.metric(
+            "Stress class",
+            b.pss_class,
+            help=(
+                "Where the predicted seasonal change falls in this district's own changes "
+                f"for the same season, 1991–2020: {b.pss_percentile:.0f}th percentile."
+                if pd.notna(b.pss_percentile)
+                else "Fewer than 10 past seasons to compare with."
+            ),
+        )
+        st.caption(f"80% range: {b.level_q10:.1f}–{b.level_q90:.1f} m below ground.")
+        st.markdown(
+            "**Main factors**\n" + "\n".join(f"- {f['text']}" for f in json.loads(b.top_factors))
+        )
+        rows = []
+        for name, label in (
+            ("minus20", "20% less rain"),
+            ("baseline", "Normal rain"),
+            ("plus20", "20% more rain"),
+        ):
+            if name in p.index and pd.notna(p.loc[name, "level_q50"]):
+                r = p.loc[name]
+                rows.append(
+                    {
+                        "Scenario": label,
+                        "Rainfall (mm)": round(r.window_rain_mm),
+                        "Predicted depth (m)": round(r.level_q50, 1),
+                        "80% range (m)": f"{r.level_q10:.1f}–{r.level_q90:.1f}",
+                        "Stress class": r.pss_class,
+                    }
+                )
+        st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
 
 # Groundwater levels ------------------------------------------------------------------------
 st.subheader("Groundwater level")
@@ -159,17 +217,21 @@ s = None if soe is None else soe[soe.district_id == district].sort_values("year"
 if s is None or s.empty:
     st.info("No CGWB assessment for this district in the current boundaries.")
 else:
-    st.dataframe(
-        s.rename(
-            columns={
-                "year": "Assessment",
-                "soe_pct": "Stage of extraction (%)",
-                "derived_category": "Category (derived)",
-            }
-        )[["Assessment", "Stage of extraction (%)", "Category (derived)"]],
-        hide_index=True,
-        width="stretch",
+    shown = s.rename(
+        columns={
+            "year": "Assessment",
+            "soe_pct": "Stage of extraction (%)",
+            "derived_category": "Category (derived)",
+        }
     )
+    cols = ["Assessment", "Stage of extraction (%)", "Category (derived)"]
+    if "total_units" in shown:
+        shown["Mandals: critical / over-exploited / total"] = [
+            "—" if pd.isna(t) else f"{int(c)} / {int(o)} / {int(t)}"
+            for c, o, t in zip(shown.critical, shown.over_exploited, shown.total_units, strict=True)
+        ]
+        cols.append("Mandals: critical / over-exploited / total")
+    st.dataframe(shown[cols], hide_index=True, width="stretch")
     st.caption(
         "CGWB categorises mandals, not districts. The category shown applies CGWB's thresholds "
         "(≤ 70% Safe, ≤ 90% Semi-critical, ≤ 100% Critical, above Over-exploited) to the district "

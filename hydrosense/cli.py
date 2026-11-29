@@ -191,6 +191,43 @@ def cmd_features(args: argparse.Namespace) -> None:
     print(f"{len(table)} feature rows, {int(table['target_change_m'].notna().sum())} with a target")
 
 
+def cmd_train(args: argparse.Namespace) -> None:
+    """Fixed-parameter model: validation metrics from a train-years fit (test years untouched),
+    then the production model on all rows (AC-17, AC-18)."""
+    import json
+
+    import numpy as np
+    import pandas as pd
+
+    from hydrosense.models import district, split
+
+    processed = Path(args.processed)
+    table = pd.read_parquet(processed / "features.parquet")
+    years = split.split_years(table)
+    train_rows = table[table.water_year.isin(years["train"])]
+    val_rows = table[table.water_year.isin(years["val"])].dropna(subset=["target_change_m"])
+    val_model = district.train(train_rows)
+    pred = district.predict(val_model, val_rows)
+    truth = val_rows["target_change_m"].to_numpy()
+    persistence = val_rows["change_last_year_m"].to_numpy()
+    ok = ~np.isnan(persistence)
+    metrics = {
+        "split": years,
+        "val_rows": int(len(val_rows)),
+        "val_mae_m": float(np.mean(np.abs(pred["q50"].to_numpy() - truth))),
+        "val_mae_persistence_m": float(np.mean(np.abs(persistence[ok] - truth[ok]))),
+        "val_coverage_80": float(np.mean((truth >= pred["q10"]) & (truth <= pred["q90"]))),
+        "note": "fixed parameters; test years not used (step 10 evaluates them once)",
+    }
+    model = district.train(
+        table[~table.water_year.isin(years["test"])] if args.exclude_test else table
+    )
+    entry = district.registry_entry(model, table, metrics)
+    for folder in (processed / "model", Path(args.artefacts) / "model"):
+        district.save(model, folder, entry)
+    print(json.dumps({k: entry[k] for k in ("version", "rows", "metrics")}, indent=2))
+
+
 def cmd_export(args: argparse.Namespace) -> None:
     from hydrosense.pipeline import build
 
@@ -257,6 +294,16 @@ def main(argv: list[str] | None = None) -> None:
     ft = sub.add_parser("features", help="processed tables -> features.parquet (AC-13)")
     ft.add_argument("--processed", default=str(config.processed_dir()))
     ft.set_defaults(func=cmd_features)
+
+    tr = sub.add_parser("train", help="train the district model and write the registry (AC-18)")
+    tr.add_argument("--processed", default=str(config.processed_dir()))
+    tr.add_argument("--artefacts", default="artefacts")
+    tr.add_argument(
+        "--exclude-test",
+        action="store_true",
+        help="leave the test years out of the production model too",
+    )
+    tr.set_defaults(func=cmd_train)
 
     ex = sub.add_parser("export", help="processed tables -> app artefacts")
     ex.add_argument("--processed", default=str(config.processed_dir()))

@@ -2,6 +2,8 @@
   "assessments": {
     "rows": 346,
     "rows_inconsistent": 0,
+    "unit_count_rows": 236,
+    "unit_count_rows_inconsistent": 1,
     "unmatched_names_in_current_years": [],
     "years_matching_current_districts": [
       2022,

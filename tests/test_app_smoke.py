@@ -83,6 +83,50 @@ def artefacts(tmp_path, monkeypatch):
             "resource": [1.0, 1.0],
         }
     ).to_parquet(tmp_path / "official_soe.parquet")
+    factors = json.dumps(
+        [
+            {
+                "feature": "last_depth_m",
+                "label": "Depth at the last reading",
+                "value": 9.0,
+                "effect_m": -0.5,
+                "text": "Depth at the last reading (9.0 m) → shallower by 0.5 m",
+            }
+        ]
+        * 3
+    )
+    pd.DataFrame(
+        {
+            "district_id": "TG-hyderabad",
+            "water_year": 2025,
+            "season": "pre",
+            "scenario": ["baseline", "minus20", "plus20"],
+            "last_depth_m": 9.0,
+            "window_rain_mm": [90.0, 72.0, 108.0],
+            "window_rain_anomaly_pct": [0.0, -20.0, 20.0],
+            "q10": [0.5, 0.8, 0.3],
+            "q50": [1.5, 1.8, 1.3],
+            "q90": [2.5, 2.8, 2.3],
+            "level_q10": [9.5, 9.8, 9.3],
+            "level_q50": [10.5, 10.8, 10.3],
+            "level_q90": [11.5, 11.8, 11.3],
+            "pss_percentile": [60.0, 80.0, 50.0],
+            "pss_class": ["Normal", "Moderate", "Normal"],
+            "top_factors": factors,
+            "model_version": "test",
+        }
+    ).to_parquet(tmp_path / "predictions.parquet")
+    soe = pd.read_parquet(tmp_path / "official_soe.parquet")
+    soe = soe.assign(
+        total_units=16,
+        safe=0,
+        semi_critical=1,
+        critical=7,
+        over_exploited=8,
+        saline=0,
+        share_critical_oe=15 / 16,
+    )
+    soe.to_parquet(tmp_path / "official_soe.parquet")
     monkeypatch.setenv("HYDROSENSE_ARTEFACTS", str(tmp_path))
     return tmp_path
 
@@ -121,3 +165,20 @@ def test_district_page_shows_trend_and_official_soe(artefacts):
     assert "Falling water table" in metric_values
     assert "Insufficient history" in metric_values
     assert any("Stage of extraction" in str(df.value.columns.tolist()) for df in at.dataframe)
+
+
+def test_every_map_layer_renders(artefacts):
+    at = AppTest.from_file(str(ROOT / "hydrosense/app/views/map.py"), default_timeout=30).run()
+    layers = at.radio[0].options
+    assert len(layers) == 4
+    for layer in layers:
+        at.radio[0].set_value(layer).run()
+        assert not at.exception, layer
+
+
+def test_district_page_shows_next_season_prediction(artefacts):
+    at = AppTest.from_file(str(ROOT / "hydrosense/app/views/district.py"), default_timeout=30).run()
+    assert not at.exception
+    values = [m.value for m in at.metric]
+    assert "10.5 m" in values and "Normal" in values
+    assert any("Scenario" in df.value.columns for df in at.dataframe)
