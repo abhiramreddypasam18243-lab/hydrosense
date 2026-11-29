@@ -35,3 +35,40 @@
   of AP districts, so the two districts created in December 2025 are missing (open question).
 
 **Deployed** 2026-11-29: https://hydrosense-pgxts.azurewebsites.net (Azure App Service, shared IPL B1 plan, resource group hydrosense-rg). The first zip deploy returned a Kudu 504 although the build succeeded; the script now uploads with `--async` and judges success only by the live build id.
+
+## Step 2: raw data fetch
+
+**What was built**
+- `hydro fetch wells`: CGWB well readings from the India-WRIS API for 49 district names
+  (Andhra Pradesh and Telangana), January, May, August and November of 1994–2025, one gzip file
+  per district and month, resumable.
+- `hydro fetch imd`: IMD daily rainfall (0.25°) and maximum/minimum temperature (1°), 1991–2025,
+  with a reader that turns each binary file into a (day, lat, lon) array.
+- `hydro fetch assessments`: the 12 CGWB groundwater resource assessment PDFs (2004–2025).
+- `hydro fetch soil`: 25 SoilGrids layers (field capacity, wilting point, sand, silt, clay at five
+  depths) for the pilot window only.
+- Every dataset has one manifest entry; a dataset made of many files gets one hash over all of
+  them (SHA-256 of the sorted "path hash" lines).
+
+**Why it is designed this way**
+- *Fetch only what the model needs.* CGWB's manual readings fall in four months. Recent years are
+  6-hourly telemetry, so a whole year can be dozens of pages per district; four month windows
+  keep it to a few pages. Example: Anantapur, May 2023 = 3,396 records (4 pages of 1,000).
+- *Names are messy, coordinates are not.* The API wants its own district names, and old and new
+  names hold different wells (Anantapur 2015 had 260 May readings, "Ananthapuramu" none). Some
+  stations are even labelled with the wrong district (a well at 19.55 °N 75.11 °E, in
+  Maharashtra, tagged Anantapur). So all 49 names are fetched and every well is placed by its
+  coordinates in step 3.
+- *Check file layouts with physics, not hope.* The IMD reader was confirmed on a real file: sea
+  and Pakistan cells are missing, Indian cities have data, and Kochi's 2023 total (2,803 mm) is
+  more than three times Jaisalmer's (378 mm). Hyderabad came out at 893 mm.
+- *Read a window, not the world.* SoilGrids' global 1 km GeoTIFF is about 174 MB per layer;
+  HTTP range requests read only the pilot box (about 0.7 MB per layer, 18 MB for all 25).
+- *Raw data outside OneDrive.* About 1 GB of raw files would otherwise sync to the cloud;
+  `HYDROSENSE_DATA` points elsewhere and the manifest stores paths relative to it.
+
+**One thing that could go wrong**
+- A sanity check of the soil data first showed "no data" at Hyderabad, Anantapur, Guntur and
+  Adilabad. The download was fine: SoilGrids masks built-up areas, and those points were town
+  centres. Rural points nearby gave field capacity 0.26–0.35, wilting point 0.17–0.20 and
+  sand + silt + clay = 1,000 g/kg. The field planner will need a fallback for town pixels.

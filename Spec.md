@@ -1,6 +1,6 @@
 # SPEC.md: HydroSense (Water Scarcity and Agricultural Water Stress Prediction for India)
 
-**Version:** 0.4 (changes in section 24; the original 0.1 text is in Appendix A)
+**Version:** 0.5 (changes in section 24; the original 0.1 text is in Appendix A)
 **Last updated:** 2026-11-29
 **Methodology:** Spec-Driven Development. Every requirement has an ID, and every acceptance criterion (AC) becomes at least one automated test or one recorded measurement.
 
@@ -145,7 +145,8 @@ The crop water demand for a soil and crop is **calculated** (section 7.2), not e
 - *Groundwater:* India-WRIS has a public API (`https://indiawris.gov.in/Dataset/Ground%20Water%20Level`, no key) returning per-well depth, coordinates and dates, with CGWB manual readings four times a year from 1994 and 6-hourly telemetry in recent years. It expects pre-2022 district names, and some stations carry the wrong district label, so every well is placed by its coordinates (point in polygon). Its licence terms are not stated.
 - *CGWB:* yearbooks and the groundwater resource assessments (2004 to 2025) are PDFs only; the site needs a browser user agent.
 - *IMD:* gridded rainfall (0.25°) and temperature (1°) download for 1901 to 2025 through the URLs that `imdlib` uses; cite Pai et al. (2014).
-- *SoilGrids:* WCS fails on the server; texture tiles (250 m) and water-retention layers (1 km and 5 km only) download from `files.isric.org` (CC BY 4.0).
+- *SoilGrids:* WCS fails on the server; texture tiles (250 m) and water-retention layers (1 km and 5 km only) download from `files.isric.org` (CC BY 4.0). The 1 km files answer HTTP range requests, so only the pilot window is read. Built-up areas (town centres) and water bodies are no-data in SoilGrids, so a field there needs a fallback (nearest valid pixel or the texture table).
+- *Raw data location:* raw and processed data live outside the repository and outside OneDrive (`HYDROSENSE_DATA`, here `C:\Users\abhir\hydrosense-data`); manifest paths are relative to it.
 
 **Facts to re-check before step 2 (record the date checked):**
 - How CGWB well data can be downloaded from India-WRIS (bulk or per state), for which years, and under what terms.
@@ -348,7 +349,7 @@ Stored as Parquet and queried with DuckDB.
                      └── field planner ──► NASA POWER / SoilGrids (cached; fallback to climatology)
 ```
 
-**Technology stack (D-10):** Python 3.12, pandas, GeoPandas, xarray, `imdlib`, LightGBM, SHAP, `pymannkendall`, DuckDB and Parquet, Streamlit with pydeck or Plotly maps, pytest, ruff, GitHub Actions; hosted on Azure App Service (Linux).
+**Technology stack (D-10):** Python 3.12, pandas, GeoPandas, xarray, `imdlib`, LightGBM, SHAP, `pymannkendall`, DuckDB and Parquet, Streamlit with pydeck or Plotly maps, rasterio (pipeline only, D-16), pytest, ruff, GitHub Actions; hosted on Azure App Service (Linux).
 
 **Code layout:**
 ```
@@ -601,6 +602,7 @@ Fast tests use small fixture files, so the normal suite needs no downloads and n
 | D-13 | 2026-11-29 | Pilot region: Andhra Pradesh and Telangana; the pipeline stays state-agnostic and grows state by state | All-India from the start; Karnataka pilot | Chosen by the user: both states are drought-prone; a smaller region makes data collection and checking faster |
 | D-14 | 2026-11-29 | Public GitHub repository | Private repository | Chosen by the user |
 | D-15 | 2026-11-29 | District boundaries: the LGD districts file (india-geodata release, file dated 2023-12), giving 26 Andhra Pradesh districts (2022 set) and 33 Telangana districts with LGD codes; district IDs are `<state code>-<slug>` and the LGD code is kept for joins | geoBoundaries ADM2 (old AP districts); DataMeet (Census 2011); udit-001 maps (no licence) | Only open file with the current districts and official codes; its total areas match the published state areas within 0.05%. **Default chosen while building, to confirm:** the two December 2025 AP districts are missing, and the licence is CC0 only per the release (no licence asserted upstream) |
+| D-16 | 2026-11-29 | Add rasterio to the pipeline (not the app) to read SoilGrids GeoTIFFs by window | FAO-56 texture table only | Chosen by the user; real soil water-holding capacity per location |
 
 ## 22. Open Questions
 
@@ -637,6 +639,7 @@ Fast tests use small fixture files, so the normal suite needs no downloads and n
 | 0.2 | 2026-11-29 | After review: full spec. Terms defined (D-01); measurable district target with paired-well change (D-02); FAO-56 field balance (D-03); seasonal horizon with rainfall as the scenario (D-04); district unit and single boundary file (D-05); LightGBM quantiles and SHAP (D-06); time-split evaluation with baselines and hypotheses (D-07); clamped, monotonic scenarios (D-08); rule-based crops (D-09); Streamlit stack and deployment (D-10). New proposals D-11 and D-12. User inputs separated from fetched data; "water demand" moved from input to calculated output; vague outputs (comparisons, trends, insights) defined; data sources, data model, architecture, UI, privacy, non-goals, 82 testable ACs, build order, open questions added. |
 | 0.3 | 2026-11-29 | D-11 and D-12 accepted; D-10 host changed to Azure App Service with a zip-deploy script (section 13 rewritten, memory budget 700 MB); D-13 pilot region Andhra Pradesh and Telangana (overview, non-goals, boundary history note, grouped CV in the pilot); D-14 public repository; SoilGrids REST unreachable, raster or texture table used; open questions updated. |
 | 0.4 | 2026-11-29 | Step 1: D-15 boundary file (LGD, to confirm); section 4 records what was verified about boundaries, India-WRIS, CGWB, IMD and SoilGrids; new open questions on the boundary licence and the two new AP districts. |
+| 0.5 | 2026-11-29 | Step 2: D-16 rasterio; SoilGrids window reads and urban no-data noted; raw data kept outside the repository (HYDROSENSE_DATA). |
 
 ## Appendix A: Original 0.1 Text (kept verbatim)
 

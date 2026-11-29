@@ -7,11 +7,103 @@ from pathlib import Path
 
 
 def cmd_fetch(args: argparse.Namespace) -> None:
-    from hydrosense.pipeline import fetch
+    import datetime as dt
+    import json
 
+    from hydrosense import config
+    from hydrosense.pipeline import fetch, indiawris, manifest
+
+    raw = Path(args.raw)
     if args.target == "boundaries":
-        path = fetch.fetch_boundaries(Path(args.raw), Path(args.manifest))
+        path = fetch.fetch_boundaries(raw, Path(args.manifest))
         print(f"boundaries -> {path}")
+    elif args.target == "assessments":
+        from hydrosense.pipeline import assessments
+
+        assessments.fetch_all(raw)
+        src = assessments.SOURCE
+        manifest.upsert(
+            Path(args.manifest),
+            manifest.ManifestEntry(
+                dataset=src.dataset,
+                provider=src.provider,
+                url=src.url,
+                licence=src.licence,
+                variables=src.variables,
+                coverage=src.coverage,
+                downloaded_at=dt.date.today().isoformat(),
+                sha256=manifest.sha256_tree(raw / "cgwb" / "gwra"),
+                local_path="raw/cgwb/gwra",
+            ),
+        )
+    elif args.target == "soil":
+        from hydrosense.pipeline import soil
+
+        soil.fetch_all(raw)
+        src = soil.SOURCE
+        manifest.upsert(
+            Path(args.manifest),
+            manifest.ManifestEntry(
+                dataset=src.dataset,
+                provider=src.provider,
+                url=src.url,
+                licence=src.licence,
+                variables=src.variables,
+                coverage=src.coverage,
+                downloaded_at=dt.date.today().isoformat(),
+                sha256=manifest.sha256_tree(raw / "soilgrids"),
+                local_path="raw/soilgrids",
+            ),
+        )
+    elif args.target == "imd":
+        from hydrosense.pipeline import imd
+
+        for kind in ("rain", "tmax", "tmin"):
+            for year in range(args.start, args.end + 1):
+                imd.download_year(kind, year, raw)
+            src = imd.SOURCES[kind]
+            manifest.upsert(
+                Path(args.manifest),
+                manifest.ManifestEntry(
+                    dataset=src.dataset,
+                    provider=src.provider,
+                    url=src.url,
+                    licence=src.licence,
+                    variables=src.variables,
+                    coverage=f"{src.coverage}; {args.start}-{args.end}",
+                    downloaded_at=dt.date.today().isoformat(),
+                    sha256=manifest.sha256_tree(raw / "imd" / kind),
+                    local_path=f"raw/imd/{kind}",
+                ),
+            )
+            print(f"imd {kind} {args.start}-{args.end} done", flush=True)
+    elif args.target == "wells":
+        names = json.loads((config.ROOT / "config" / "indiawris_districts.json").read_text("utf-8"))
+        names = {
+            state: districts
+            for state, districts in names.items()
+            if not state.startswith("_") and (not args.state or state == args.state)
+        }
+        if args.reverse:
+            names = {s: list(reversed(d)) for s, d in reversed(names.items())}
+        out = raw / "indiawris" / "gwl"
+        stats = indiawris.fetch_all(names, range(args.start, args.end + 1), out)
+        src = indiawris.SOURCE
+        manifest.upsert(
+            Path(args.manifest),
+            manifest.ManifestEntry(
+                dataset=src.dataset,
+                provider=src.provider,
+                url=src.url,
+                licence=src.licence,
+                variables=src.variables,
+                coverage=f"{src.coverage}; {args.start}-{args.end}",
+                downloaded_at=dt.date.today().isoformat(),
+                sha256=manifest.sha256_tree(out),
+                local_path="raw/indiawris/gwl",
+            ),
+        )
+        print(f"wells -> {out}: {stats}")
 
 
 def cmd_boundaries(args: argparse.Namespace) -> None:
@@ -44,13 +136,19 @@ def cmd_boundaries(args: argparse.Namespace) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
+    from hydrosense import config
+
     parser = argparse.ArgumentParser(prog="hydro", description="HydroSense data pipeline")
     sub = parser.add_subparsers(dest="command", required=True)
 
     f = sub.add_parser("fetch", help="download raw data into data/raw and record it")
-    f.add_argument("target", choices=["boundaries"])
-    f.add_argument("--raw", default="data/raw")
-    f.add_argument("--manifest", default="data/manifest.json")
+    f.add_argument("target", choices=["boundaries", "wells", "imd", "assessments", "soil"])
+    f.add_argument("--raw", default=str(config.raw_dir()))
+    f.add_argument("--manifest", default=str(config.MANIFEST))
+    f.add_argument("--start", type=int, default=1994, help="first year")
+    f.add_argument("--end", type=int, default=2025, help="last year")
+    f.add_argument("--state", help="only this state (wells)")
+    f.add_argument("--reverse", action="store_true", help="fetch districts in reverse order")
     f.set_defaults(func=cmd_fetch)
 
     p = sub.add_parser("boundaries", help="standardise the district boundary file (AC-03)")
@@ -60,8 +158,8 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--state-col")
     p.add_argument("--code-col", help="official district code column (LGD), optional")
     p.add_argument("--vintage", help="source and date of the boundaries")
-    p.add_argument("--raw", default="data/raw")
-    p.add_argument("--processed", default="data/processed/districts.parquet")
+    p.add_argument("--raw", default=str(config.raw_dir()))
+    p.add_argument("--processed", default=str(config.processed_dir() / "districts.parquet"))
     p.add_argument("--artefacts", default="artefacts")
     p.add_argument("--tolerance", type=float, default=0.002, help="simplification, degrees")
     p.set_defaults(func=cmd_boundaries)

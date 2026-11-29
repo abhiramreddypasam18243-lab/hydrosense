@@ -24,6 +24,7 @@ $py = "$HOME\.venvs\hydrosense\Scripts\python.exe"
 
 | Command | What it does |
 | --- | --- |
+| `hydro fetch boundaries` / `wells` / `imd` / `assessments` / `soil` | Download raw data once into `$HYDROSENSE_DATA/raw` and record it in `data/manifest.json` |
 | `hydro boundaries --src <file> --name-col <col> --state-col <col> --vintage <text>` | Standardise the district boundary file into `data/processed/districts.parquet` and `artefacts/districts.geojson` |
 | `python -m streamlit run streamlit_app.py` | Run the app at http://localhost:8501 |
 | `ruff format . ; ruff check .` | Format and lint |

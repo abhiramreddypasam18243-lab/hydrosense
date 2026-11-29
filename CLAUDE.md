@@ -49,7 +49,8 @@ Verified in step 1 (venv at `C:\Users\abhir\.venvs\hydrosense`, Python 3.12):
 - Install: `pip install -r requirements-dev.txt` then `pip install -e .`
 - Format and lint: `ruff format .` and `ruff check .`
 - Tests: `pytest` (fast, no network); `pytest -m network` for live downloads
-- Data: `hydro fetch boundaries`, then `hydro boundaries --lgd`
+- Data root: set `$env:HYDROSENSE_DATA = "C:\Users\abhir\hydrosense-data"` (raw data stays outside OneDrive)
+- Data: `hydro fetch boundaries|wells|imd|assessments|soil`, then `hydro boundaries --lgd`
 - App: `python -m streamlit run streamlit_app.py`
 - Deploy: `.\deploy\azure.ps1` (ask before the first run: it creates Azure resources)
 

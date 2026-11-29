@@ -1,5 +1,16 @@
 [
   {
+    "dataset": "cgwb-gwra-compilations",
+    "provider": "Central Ground Water Board, National Compilation on Dynamic Ground Water Resources",
+    "url": "https://cgwb.gov.in/ground-water-resource-assessment-0",
+    "licence": "Government of India publication, free download; attribute CGWB (no licence stated)",
+    "variables": "district stage of extraction (%) and category tables (PDF)",
+    "coverage": "India; assessment years 2004, 2009, 2011, 2013, 2017, 2020, 2022, 2023, 2024, 2025",
+    "downloaded_at": "2026-11-29",
+    "sha256": "0857e5bcb3c204c470b087461dfa7af785eaad4574be14b528e47c9c05248925",
+    "local_path": "raw/cgwb/gwra"
+  },
+  {
     "dataset": "district-boundaries-lgd",
     "provider": "Local Government Directory (Ministry of Panchayati Raj) boundaries, compiled by ramSeraph/indian_admin_boundaries, released in yashveeeeeeer/india-geodata",
     "url": "https://github.com/yashveeeeeeer/india-geodata/releases/download/admin/districts/LGD_Districts.geojsonl.7z",
@@ -8,6 +19,50 @@
     "coverage": "India, 785 districts (file dated 2023-12; AP 2022 set of 26, Telangana 33)",
     "downloaded_at": "2026-11-29",
     "sha256": "e4c271135820cb8c6c61167018c661181d7f3292a4c3f647ec2a928304498cd6",
-    "local_path": "data/raw/boundaries/LGD_Districts.geojsonl.7z"
+    "local_path": "raw/boundaries/LGD_Districts.geojsonl.7z"
+  },
+  {
+    "dataset": "imd-rainfall-0.25",
+    "provider": "India Meteorological Department, Pune (gridded data, Pai et al. 2014)",
+    "url": "https://imdpune.gov.in/cmpg/Griddata/rainfall.php",
+    "licence": "Free download from IMD Pune; cite Pai et al. (2014) (terms on the IMD page)",
+    "variables": "daily rainfall (mm), 0.25 degree grid",
+    "coverage": "India; 1991-2025",
+    "downloaded_at": "2026-11-29",
+    "sha256": "f3729fc8b2efcae596cbc9b2cfc83f059d720d8be543f455bd3c0ebc40c3f33e",
+    "local_path": "raw/imd/rain"
+  },
+  {
+    "dataset": "imd-tmax-1.0",
+    "provider": "India Meteorological Department, Pune (gridded data)",
+    "url": "https://imdpune.gov.in/cmpg/Griddata/maxtemp.php",
+    "licence": "Free download from IMD Pune; cite IMD (terms on the IMD page)",
+    "variables": "daily maximum temperature (deg C), 1 degree grid",
+    "coverage": "India; 1991-2025",
+    "downloaded_at": "2026-11-29",
+    "sha256": "563c8ce881ea64d401f4d6fb98d75e37a66da3f57ef56e1e300db837fb862613",
+    "local_path": "raw/imd/tmax"
+  },
+  {
+    "dataset": "imd-tmin-1.0",
+    "provider": "India Meteorological Department, Pune (gridded data)",
+    "url": "https://imdpune.gov.in/cmpg/Griddata/mintemp.php",
+    "licence": "Free download from IMD Pune; cite IMD (terms on the IMD page)",
+    "variables": "daily minimum temperature (deg C), 1 degree grid",
+    "coverage": "India; 1991-2025",
+    "downloaded_at": "2026-11-29",
+    "sha256": "06b179f68fca68b41d3a2d2aa77177b097ad0d4b6d05a340b95c89b00331d704",
+    "local_path": "raw/imd/tmin"
+  },
+  {
+    "dataset": "soilgrids-1km-pilot",
+    "provider": "ISRIC SoilGrids 2.0 (files.isric.org, data_aggregated/1000m)",
+    "url": "https://files.isric.org/soilgrids/latest/data_aggregated/1000m/",
+    "licence": "CC BY 4.0; attribute ISRIC - World Soil Information",
+    "variables": "wv0033, wv1500 (10^-3 cm3/cm3); sand, silt, clay (g/kg); 5 depths to 1 m",
+    "coverage": "window (76.5, 12.4, 85.0, 20.2) (lon/lat) read from the global 1 km GeoTIFFs",
+    "downloaded_at": "2026-11-29",
+    "sha256": "289c0949db5e194437ebc263b4b1e3081fe10411ebdf0f3f971898bff754a79b",
+    "local_path": "raw/soilgrids"
   }
 ]

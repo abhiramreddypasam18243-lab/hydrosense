@@ -43,6 +43,16 @@ def sha256_file(path: Path, chunk: int = 1 << 20) -> str:
     return h.hexdigest()
 
 
+def sha256_tree(folder: Path) -> str:
+    """One hash for a dataset made of many files: SHA-256 over sorted 'path sha' lines."""
+    lines = sorted(
+        f"{p.relative_to(folder).as_posix()} {sha256_file(p)}"
+        for p in Path(folder).rglob("*")
+        if p.is_file() and not p.name.endswith(".part")
+    )
+    return hashlib.sha256("\n".join(lines).encode()).hexdigest()
+
+
 def load(path: Path = DEFAULT_PATH) -> list[ManifestEntry]:
     if not Path(path).exists():
         return []

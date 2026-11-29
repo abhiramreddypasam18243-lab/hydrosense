@@ -76,6 +76,16 @@ def extract(archive: Path, member: str, out_dir: Path) -> Path:
     return target
 
 
+def relative_to_data(path: Path) -> str:
+    """Manifest paths are relative to the data root, so the manifest works on any machine."""
+    from hydrosense import config
+
+    try:
+        return Path(path).resolve().relative_to(config.data_root().resolve()).as_posix()
+    except ValueError:
+        return Path(path).as_posix()
+
+
 def record(source: Source, path: Path, manifest_path: Path, today: dt.date) -> None:
     manifest.upsert(
         manifest_path,
@@ -88,7 +98,7 @@ def record(source: Source, path: Path, manifest_path: Path, today: dt.date) -> N
             coverage=source.coverage,
             downloaded_at=today.isoformat(),
             sha256=manifest.sha256_file(path),
-            local_path=path.as_posix(),
+            local_path=relative_to_data(path),
         ),
     )
 
