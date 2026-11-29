@@ -107,3 +107,31 @@
   to judge; a physical range (−10 m to 200 m) now catches such values in any well.
 
 - *Assessment tables:* wrapped PDF rows were read by cell position (pdfplumber), and each row was checked against itself: stage of extraction = extraction ÷ extractable resource × 100 (Alluri Sitharama Raju 2025: 2,146.48 ÷ 50,117.56 × 100 = 4.28%, as printed). All 346 rows from 8 assessment years pass. District averages hide stressed mandals (56 of 59 districts are Safe in 2025), so the official layer will also show the share of critical and over-exploited mandals.
+
+## Step 4: historic analysis and groundwater trends
+
+**What was built**
+- `hydrosense/domain/trends.py`: Mann–Kendall test, Sen's slope, labels, and the Regional
+  Kendall test across wells. `hydro build --only trends` writes a trend per district and season;
+  `hydro export` writes the history tables the app reads (0.86 MB in total).
+- A District page: trend badges, groundwater levels (depth drawn downward), monsoon rainfall
+  coloured by IMD category against the 1991–2020 normal, and the official stage of extraction
+  for 2022–2025 with the category marked as derived.
+
+**Why it is designed this way**
+- *Mann–Kendall* asks: do later values tend to be larger? For 1, 2, 3, 4, 5 every pair
+  increases, so S = 10. With no trend S would scatter around 0 with variance
+  n(n−1)(2n+5)/18 = 5·4·15/18 = 16.7, so Z = (10 − 1)/√16.7 = 2.20 and p ≈ 0.03.
+- *Sen's slope* is the median of all pairwise slopes, so one odd year cannot swing it.
+- *Regional Kendall* runs Mann–Kendall inside each long-record well and adds up S and the
+  variances (two wells reading 1–5 give S = 20, variance 33.3, Z = 3.29). The slope is the
+  median of all within-well pairwise slopes. No reading is ever compared with a different
+  well, so the network growing from ~7 to ~30 wells per district cannot create a trend.
+
+**One thing that could go wrong**
+- The first method, a chain of yearly paired-median changes, passed its unit tests but was wrong
+  on real data: Yadadri Bhuvanagiri showed "falling 0.38 m/year" while its chart clearly got
+  shallower and its long-record wells had a median slope of −0.02 m/year. Summing ~30 noisy
+  yearly medians, each from 3–6 wells, drifts. A screenshot exposed it; a test with pure-noise
+  wells now guards against drift. Wells are treated as independent, so p-values are somewhat
+  optimistic when nearby wells move together.

@@ -158,6 +158,44 @@ def build_assessments(
     }
 
 
+def build_trends(out_dir: Path) -> dict:
+    """Regional Kendall trends per district and season from the processed well table (D-20)."""
+    from hydrosense.pipeline import trends
+
+    table = trends.trend_table(pd.read_parquet(out_dir / "wells_monthly.parquet"))
+    table.to_parquet(out_dir / "trends.parquet", index=False)
+    labels = table.groupby(["season", "label"]).size()
+    return {f"{s}: {lab}": int(n) for (s, lab), n in labels.items()}
+
+
+EXPORT_TABLES = {
+    "district_season_gw.parquet": "history_levels.parquet",
+    "trends.parquet": "trends.parquet",
+}
+
+
+def export_history(processed: Path, artefacts: Path) -> dict:
+    """Copy the small history tables the app reads into artefacts/ (spec section 6)."""
+    artefacts.mkdir(parents=True, exist_ok=True)
+    sizes = {}
+    for src, dst in EXPORT_TABLES.items():
+        pd.read_parquet(processed / src).to_parquet(artefacts / dst, index=False)
+    rain = pd.read_parquet(processed / "climate_district_window.parquet")
+    rain = rain[rain["variable"] == "rain"][
+        ["district_id", "water_year", "window", "value", "normal", "anomaly_pct", "imd_category"]
+    ]
+    rain.to_parquet(artefacts / "history_rain.parquet", index=False)
+    gwra_path = processed / "gwra_district.parquet"
+    if gwra_path.exists():
+        gwra = pd.read_parquet(gwra_path).dropna(subset=["district_id"])
+        gwra[
+            ["district_id", "year", "soe_pct", "derived_category", "extraction", "resource"]
+        ].to_parquet(artefacts / "official_soe.parquet", index=False)
+    for f in sorted(artefacts.glob("*")):
+        sizes[f.name] = round(f.stat().st_size / 1e6, 3)
+    return sizes
+
+
 def write_qc(report: dict, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(report, indent=2, sort_keys=True, default=_jsonable) + "\n", "utf-8")

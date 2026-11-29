@@ -28,6 +28,14 @@
     ],
     "districts_without_rain": 0
   },
+  "trends": {
+    "post: Falling water table": 6,
+    "post: No significant trend": 22,
+    "post: Rising water table": 31,
+    "pre: Falling water table": 10,
+    "pre: No significant trend": 30,
+    "pre: Rising water table": 19
+  },
   "wells": {
     "change_rows": 3391,
     "change_rows_with_target": 3173,

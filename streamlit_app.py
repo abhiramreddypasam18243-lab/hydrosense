@@ -10,6 +10,7 @@ common.inject_css()
 page = st.navigation(
     [
         st.Page("hydrosense/app/views/map.py", title="Map", icon=":material/map:", default=True),
+        st.Page("hydrosense/app/views/district.py", title="District", icon=":material/insights:"),
         st.Page("hydrosense/app/views/about.py", title="About & data", icon=":material/info:"),
     ]
 )

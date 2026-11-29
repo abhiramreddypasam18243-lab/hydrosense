@@ -1,6 +1,6 @@
 # SPEC.md: HydroSense (Water Scarcity and Agricultural Water Stress Prediction for India)
 
-**Version:** 0.7 (changes in section 24; the original 0.1 text is in Appendix A)
+**Version:** 0.8 (changes in section 24; the original 0.1 text is in Appendix A)
 **Last updated:** 2026-11-29
 **Methodology:** Spec-Driven Development. Every requirement has an ID, and every acceptance criterion (AC) becomes at least one automated test or one recorded measurement.
 
@@ -241,7 +241,7 @@ Commands (one CLI, each step idempotent):
 
 ### 7.3 Trends and historic analysis
 
-- For each district and season with at least 10 years of data: Sen's slope (m/year) and the Mann–Kendall test on the yearly median depth. The label is "Falling water table" (slope > 0 and p < 0.05), "Rising water table" (slope < 0 and p < 0.05) or "No significant trend".
+- For each district and season: the **Regional Kendall test** (Helsel and Frans, 2006) over the wells with at least 10 years of readings in that season (at least 3 such wells, else "insufficient history"): Mann–Kendall S and variance summed over wells, slope = median of all within-well pairwise slopes (m/year). Comparisons stay within a well, so the changing network cannot bias the trend (D-20). Wells are treated as independent, so p-values are somewhat optimistic. The label is "Falling water table" (slope > 0 and p < 0.05), "Rising water table" (slope < 0 and p < 0.05) or "No significant trend".
 - Historic series: the four readings a year, seasonal rainfall with IMD category colours, and the official category history.
 
 ### 7.4 Comparisons
@@ -447,9 +447,9 @@ tests/         unit, property, pipeline (fixtures), app
 - [ ] **AC-22** (FR-03) Artefacts contain predictions for every district with data for the next season under baseline, −20% and +20% rainfall.
 
 ### Trends and historic analysis
-- [ ] **AC-23** (FR-06) A synthetic series falling 0.5 m/year with noise (fixed seed) gives a Sen's slope of 0.5 ± 0.05 and p < 0.05; a flat series with noise gives "No significant trend".
-- [ ] **AC-24** (FR-06) Trends are computed only with at least 10 years of data; otherwise "insufficient history".
-- [ ] **AC-25** (FR-06) The district page shows the groundwater series, the rainfall series with IMD categories and the official category history.
+- [x] **AC-23** (FR-06) A synthetic series falling 0.5 m/year with noise (fixed seed) gives a Sen's slope of 0.5 ± 0.05 and p < 0.05; a flat series with noise gives "No significant trend".
+- [x] **AC-24** (FR-06) Trends are computed only with at least 10 years of data (per well; at least 3 such wells per district, D-20); otherwise "insufficient history".
+- [x] **AC-25** (FR-06) The district page shows the groundwater series, the rainfall series with IMD categories and the official category history.
 
 ### Field water balance
 - [ ] **AC-26** (FR-07) The ET0 Penman–Monteith function matches the FAO-56 chapter 4 worked examples within ±0.1 mm/day.
@@ -609,6 +609,7 @@ Fast tests use small fixture files, so the normal suite needs no downloads and n
 | D-17 | 2026-11-29 | District official layer = CGWB district stage of extraction (%) with a category derived from CGWB's unit thresholds, labelled as derived, plus the share of over-exploited and critical units | Show only unit counts | Accepted by the user: CGWB categorises units, not districts |
 | D-18 | 2026-11-29 | Add pdfplumber to the pipeline (not the app) to read the CGWB assessment tables by cell position | Plain text extraction; hand entry | Chosen by the user: wrapped rows otherwise land on the wrong district |
 | D-19 | 2026-11-29 | CGWB stage of extraction is a map layer, not a model feature, in v1 | Map older (undivided or pre-2022) district values onto current districts | **Default chosen while building, to confirm:** consistent history for the current districts starts in 2022, so the feature would be missing for almost all training rows; spreading one old district's value over several new ones would be guesswork |
+| D-20 | 2026-11-29 | District trends by the Regional Kendall test on wells with 10+ years of same-season readings (at least 3 wells) | Mann–Kendall on the yearly district median (spec 0.7); a chain of yearly paired-median changes | **Default chosen while building, to confirm.** The median mixes a network that grew from ~7 to ~30 wells per district; the chain drifted (Yadadri Bhuvanagiri: +0.38 m/yr against a per-well median of −0.02 m/yr) |
 
 ## 22. Open Questions
 
@@ -648,6 +649,7 @@ Fast tests use small fixture files, so the normal suite needs no downloads and n
 | 0.5 | 2026-11-29 | Step 2: D-16 rasterio; SoilGrids window reads and urban no-data noted; raw data kept outside the repository (HYDROSENSE_DATA). |
 | 0.6 | 2026-11-29 | Step 3 so far: telemetry sign convention, physical depth range and telemetry monthly median added to QC; prediction date defined; off-season reading before the window (not January and August both); D-17 district official layer (derived category), D-18 pdfplumber. |
 | 0.7 | 2026-11-29 | Step 3 done: assessment years parsed and matched (2022–2025), district SoE mostly Safe so unit shares are needed; D-19 (no SoE feature in v1, to confirm); AC-02, AC-04 to AC-14 ticked. |
+| 0.8 | 2026-11-29 | Step 4: trends by Regional Kendall over long-record wells (D-20, to confirm); AC-23 to AC-25 ticked. |
 
 ## Appendix A: Original 0.1 Text (kept verbatim)
 

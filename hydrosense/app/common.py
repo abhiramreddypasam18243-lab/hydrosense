@@ -23,6 +23,17 @@ PALETTE = {
 }
 
 
+# IMD rainfall categories, dry (brown) to wet (teal); colour-blind safe diverging palette.
+IMD_COLORS = {
+    "No rain": "#543005",
+    "Large deficient": "#8C510A",
+    "Deficient": "#D8B365",
+    "Normal": "#B8C4CC",
+    "Excess": "#5AB4AC",
+    "Large excess": "#01665E",
+}
+
+
 def artefacts_dir() -> Path:
     return Path(os.environ.get("HYDROSENSE_ARTEFACTS", ROOT / "artefacts"))
 
@@ -47,6 +58,21 @@ def load_districts() -> dict | None:
     if not path.exists():
         return None
     return _read_json(str(path), path.stat().st_mtime)
+
+
+@st.cache_data(show_spinner=False)
+def _read_parquet(path: str, mtime: float):
+    import pandas as pd
+
+    return pd.read_parquet(path)
+
+
+def load_table(name: str):
+    """An exported artefact table, or None if it does not exist yet."""
+    path = artefacts_dir() / name
+    if not path.exists():
+        return None
+    return _read_parquet(str(path), path.stat().st_mtime)
 
 
 def inject_css() -> None:

@@ -151,6 +151,8 @@ def cmd_build(args: argparse.Namespace) -> None:
         report["climate"] = build.build_climate(Path(args.raw), districts, processed)
     if args.only in (None, "wells"):
         report["wells"] = build.build_wells(Path(args.raw), districts, processed)
+    if args.only in (None, "trends"):
+        report["trends"] = build.build_trends(processed)
     if args.only in (None, "assessments"):
         import pandas as pd
 
@@ -189,6 +191,13 @@ def cmd_features(args: argparse.Namespace) -> None:
     print(f"{len(table)} feature rows, {int(table['target_change_m'].notna().sum())} with a target")
 
 
+def cmd_export(args: argparse.Namespace) -> None:
+    from hydrosense.pipeline import build
+
+    sizes = build.export_history(Path(args.processed), Path(args.artefacts))
+    print(f"artefacts (MB): {sizes}, total {sum(sizes.values()):.2f} MB")
+
+
 def cmd_pipeline(args: argparse.Namespace) -> None:
     """Offline steps in order: boundaries -> build -> features (AC-11)."""
     common = ["--raw", args.raw]
@@ -206,6 +215,7 @@ def cmd_pipeline(args: argparse.Namespace) -> None:
     )
     main(["build", *common, "--processed", args.processed] + (["--qc", args.qc] if args.qc else []))
     main(["features", "--processed", args.processed])
+    main(["export", "--processed", args.processed, "--artefacts", args.artefacts])
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -238,7 +248,7 @@ def main(argv: list[str] | None = None) -> None:
     p.set_defaults(func=cmd_boundaries)
 
     b = sub.add_parser("build", help="raw -> processed tables and QC report (AC-02, AC-12)")
-    b.add_argument("--only", choices=["climate", "wells", "assessments"])
+    b.add_argument("--only", choices=["climate", "wells", "trends", "assessments"])
     b.add_argument("--raw", default=str(config.raw_dir()))
     b.add_argument("--processed", default=str(config.processed_dir()))
     b.add_argument("--qc", help="QC report path (default data/qc_report.json in the repo)")
@@ -247,6 +257,11 @@ def main(argv: list[str] | None = None) -> None:
     ft = sub.add_parser("features", help="processed tables -> features.parquet (AC-13)")
     ft.add_argument("--processed", default=str(config.processed_dir()))
     ft.set_defaults(func=cmd_features)
+
+    ex = sub.add_parser("export", help="processed tables -> app artefacts")
+    ex.add_argument("--processed", default=str(config.processed_dir()))
+    ex.add_argument("--artefacts", default="artefacts")
+    ex.set_defaults(func=cmd_export)
 
     pl = sub.add_parser("pipeline", help="boundaries + build + features in one go (AC-11)")
     pl.add_argument("--raw", default=str(config.raw_dir()))
