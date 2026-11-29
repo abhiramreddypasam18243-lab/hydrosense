@@ -1,0 +1,117 @@
+"""`hydro build`: raw files -> processed tables and a QC report (spec section 6, AC-02, AC-12)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import geopandas as gpd
+import numpy as np
+import pandas as pd
+
+from hydrosense.pipeline import aggregate, climate, imd, wells
+from hydrosense.pipeline.soil import PILOT_BBOX
+
+GRID_KINDS = {"rain": "sum", "tmax": "mean", "tmin": "mean"}
+
+
+def _years(raw_dir: Path, kind: str) -> list[int]:
+    return sorted(int(p.stem) for p in (raw_dir / "imd" / kind).glob("*.grd"))
+
+
+def district_daily_series(raw_dir: Path, districts: gpd.GeoDataFrame, kind: str) -> pd.DataFrame:
+    """Daily area-weighted district values for every downloaded year (dates x district_id)."""
+    west, south, east, north = PILOT_BBOX
+    margin = imd.GRIDS[kind].step
+    frames, weights = [], None
+    for year in _years(raw_dir, kind):
+        grid = imd.read_grid(raw_dir / "imd" / kind / f"{year}.grd", kind, year)
+        grid = grid.crop(lat=(south - margin, north + margin), lon=(west - margin, east + margin))
+        if weights is None:
+            weights = climate.grid_weights(districts, grid.lats, grid.lons, imd.GRIDS[kind].step)
+        values = climate.district_daily(grid.data, weights)
+        dates = pd.date_range(f"{year}-01-01", periods=values.shape[0], freq="D")
+        frames.append(pd.DataFrame(values, index=dates, columns=districts["district_id"]))
+    return pd.concat(frames).sort_index()
+
+
+def build_climate(raw_dir: Path, districts: gpd.GeoDataFrame, out_dir: Path) -> dict:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    seasonal, daily_all = [], {}
+    for kind, how in GRID_KINDS.items():
+        daily = district_daily_series(raw_dir, districts, kind)
+        daily_all[kind] = daily
+        totals = climate.window_totals(daily, how=how)
+        if kind == "rain":
+            totals = climate.add_anomalies(totals)
+        else:
+            normals = (
+                totals[totals["water_year"].between(*climate.BASE_PERIOD)]
+                .groupby(["district_id", "window"])["value"]
+                .mean()
+                .rename("normal")
+                .reset_index()
+            )
+            totals = totals.merge(normals, on=["district_id", "window"], how="left")
+            totals["anomaly_c"] = totals["value"] - totals["normal"]
+        seasonal.append(totals.assign(variable=kind))
+    table = pd.concat(seasonal, ignore_index=True)
+    table.to_parquet(out_dir / "climate_district_window.parquet", index=False)
+    long = (
+        pd.concat(
+            {
+                k: v.rename_axis("date").reset_index().melt("date", var_name="district_id")
+                for k, v in daily_all.items()
+            },
+            names=["variable"],
+        )
+        .reset_index(level=0)
+        .reset_index(drop=True)
+    )
+    long.to_parquet(out_dir / "climate_district_daily.parquet", index=False)
+    return {
+        "climate_years": [int(table["water_year"].min()), int(table["water_year"].max())],
+        "climate_rows": int(len(table)),
+        "districts_without_rain": int(
+            table[(table.variable == "rain")].groupby("district_id")["value"].count().eq(0).sum()
+        ),
+    }
+
+
+def build_wells(raw_dir: Path, districts: gpd.GeoDataFrame, out_dir: Path) -> dict:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    readings = wells.load_raw_dir(raw_dir / "indiawris" / "gwl")
+    monthly = wells.monthly(readings)
+    placed, placement = wells.assign_districts(monthly, districts)
+    flagged = wells.flag_outliers(placed)
+    flagged.to_parquet(out_dir / "wells_monthly.parquet", index=False)
+    levels = aggregate.district_levels(flagged)
+    levels.to_parquet(out_dir / "district_season_gw.parquet", index=False)
+    changes = aggregate.paired_changes(flagged)
+    changes.to_parquet(out_dir / "gw_changes.parquet", index=False)
+    with_target = changes.dropna(subset=["paired_change_m"])
+    per_season = with_target.groupby("season")["district_id"].count().to_dict()
+    return {
+        "readings": int(len(readings)),
+        "readings_by_mode": {k: int(v) for k, v in readings["mode"].value_counts().items()},
+        "well_months": int(len(monthly)),
+        **placement,
+        "flagged_outliers": int(flagged["outlier"].sum()),
+        "district_seasons_with_level": int(len(levels)),
+        "change_rows": int(len(changes)),
+        "change_rows_with_target": int(len(with_target)),
+        "targets_by_season": {k: int(v) for k, v in per_season.items()},
+        "districts_with_any_target": int(with_target["district_id"].nunique()),
+        "districts_total": int(len(districts)),
+    }
+
+
+def write_qc(report: dict, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(report, indent=2, sort_keys=True, default=_jsonable) + "\n", "utf-8")
+
+
+def _jsonable(x):
+    if isinstance(x, np.generic):
+        return x.item()
+    raise TypeError(type(x))

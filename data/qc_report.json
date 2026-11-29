@@ -1,0 +1,10 @@
+{
+  "climate": {
+    "climate_rows": 12213,
+    "climate_years": [
+      1991,
+      2025
+    ],
+    "districts_without_rain": 0
+  }
+}

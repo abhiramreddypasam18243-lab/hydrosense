@@ -135,6 +135,26 @@ def cmd_boundaries(args: argparse.Namespace) -> None:
     print(f"{len(gdf)} districts -> {out}, {geojson} ({geojson.stat().st_size / 1e6:.2f} MB)")
 
 
+def cmd_build(args: argparse.Namespace) -> None:
+    import json
+
+    import geopandas as gpd
+
+    from hydrosense import config
+    from hydrosense.pipeline import build
+
+    processed = Path(args.processed)
+    districts = gpd.read_parquet(processed / "districts.parquet")
+    qc_path = config.ROOT / "data" / "qc_report.json"
+    report = json.loads(qc_path.read_text("utf-8")) if qc_path.exists() else {}
+    if args.only in (None, "climate"):
+        report["climate"] = build.build_climate(Path(args.raw), districts, processed)
+    if args.only in (None, "wells"):
+        report["wells"] = build.build_wells(Path(args.raw), districts, processed)
+    build.write_qc(report, qc_path)
+    print(json.dumps(report, indent=2))
+
+
 def main(argv: list[str] | None = None) -> None:
     from hydrosense import config
 
@@ -163,6 +183,12 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--artefacts", default="artefacts")
     p.add_argument("--tolerance", type=float, default=0.002, help="simplification, degrees")
     p.set_defaults(func=cmd_boundaries)
+
+    b = sub.add_parser("build", help="raw -> processed tables and QC report (AC-02, AC-12)")
+    b.add_argument("--only", choices=["climate", "wells"])
+    b.add_argument("--raw", default=str(config.raw_dir()))
+    b.add_argument("--processed", default=str(config.processed_dir()))
+    b.set_defaults(func=cmd_build)
 
     args = parser.parse_args(argv)
     args.func(args)
