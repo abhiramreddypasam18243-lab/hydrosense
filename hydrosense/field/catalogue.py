@@ -30,17 +30,25 @@ def load_crops(path: Path = CROPS_CSV) -> list[Crop]:
 def load_suitability(path: Path = SUITABILITY_CSV) -> dict[str, Suitability]:
     with open(path, encoding="utf-8") as fh:
         rows = list(csv.DictReader(fh))
-    return {
-        r["crop"]: Suitability(
+    out = {}
+    for r in rows:
+        sowing = {
+            season: int(r[f"sowing_{season}_month"])
+            for season in ("kharif", "rabi")
+            if r.get(f"sowing_{season}_month")
+        }
+        out[r["crop"]] = Suitability(
             crop=r["crop"],
             seasons=set(r["seasons"].split(";")),
             t_min=float(r["t_min"]),
             t_max=float(r["t_max"]),
             soils=set(r["soils"].split(";")),
             source=f"{r['source_temperature_soil']} | {r['source_seasons']}",
+            sowing_month=sowing,
+            t_opt_min=float(r["t_opt_min"]),
+            t_opt_max=float(r["t_opt_max"]),
         )
-        for r in rows
-    }
+    return out
 
 
 def load_rules(path: Path = RULES_TOML) -> list[Rule]:

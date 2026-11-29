@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import statistics
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 # USDA texture classes (Soil Survey Manual) grouped into ECOCROP's light/medium/heavy soils
 # (D-25): sandy -> light, loamy -> medium, clayey -> heavy.
@@ -59,17 +59,27 @@ def texture_group(texture: str) -> str:
 @dataclass(frozen=True)
 class Suitability:
     crop: str
-    seasons: set[str]  # kharif, rabi
-    t_min: float  # season mean temperature range (°C)
+    seasons: set[str]  # kharif, rabi, or annual (whole-year crops)
+    t_min: float  # absolute temperature range (°C), compared with the season mean
     t_max: float
     soils: set[str]  # light, medium, heavy
     source: str
+    sowing_month: dict = field(default_factory=dict)  # season -> month the season starts
+    t_opt_min: float | None = None  # optimal range, shown in the reason
+    t_opt_max: float | None = None
+
+    def optimal(self, t: float) -> bool:
+        if self.t_opt_min is None or self.t_opt_max is None:
+            return False
+        return self.t_opt_min <= t <= self.t_opt_max
 
 
 def eligible(
     s: Suitability, season: str, soil_group: str, season_mean_t: float
 ) -> tuple[bool, str]:
     """Whether a crop may be suggested; the reason says which rule failed."""
+    if "annual" in s.seasons:
+        return False, "a whole-year crop: it occupies the field in every season"
     if season not in s.seasons:
         return False, f"not grown in the {season} season"
     if soil_group not in s.soils:

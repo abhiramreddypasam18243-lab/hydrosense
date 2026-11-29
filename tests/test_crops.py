@@ -89,3 +89,24 @@ def test_ac_44_plan_totals_and_difference():
     assert c.plan_total(best) == (300.0, 3000.0)
     diff = c.plan_difference(mine, best)
     assert diff == pytest.approx((350.0, 3500.0))  # my plan needs 350 mm (3,500 m3/ha) more
+
+
+def test_suitability_table_is_complete_and_cited():
+    from hydrosense.field import catalogue
+
+    suit = catalogue.load_suitability()
+    crops = {x.name for x in catalogue.load_crops()}
+    assert set(suit) == crops  # one row per catalogue crop
+    for s in suit.values():
+        assert s.seasons <= {"kharif", "rabi", "annual"} and s.seasons
+        assert s.soils <= {"light", "medium", "heavy"} and s.soils
+        assert s.t_min < s.t_opt_min <= s.t_opt_max < s.t_max
+        assert "EcoCrop" in s.source and "MIRCA2000" in s.source
+        for season in s.seasons - {"annual"}:
+            assert 1 <= s.sowing_month[season] <= 12
+
+
+def test_whole_year_crop_is_never_a_seasonal_suggestion():
+    cane = c.Suitability("Sugarcane", {"annual"}, 15.0, 41.0, {"heavy"}, "t")
+    ok, reason = c.eligible(cane, "kharif", "heavy", 28.0)
+    assert not ok and "whole-year" in reason

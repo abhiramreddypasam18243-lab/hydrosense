@@ -1,0 +1,39 @@
+# Conservation rules (spec 7.6). Each rule: structured trigger, tip, rationale, cited source,
+# and examples it must fire for / stay silent for (replayed by the tests, AC-45).
+# Savings shown with a tip are computed by the water balance, never written here.
+
+[[rule]]
+id = "micro_irrigation"
+tip = "Switch from flood to drip (or sprinkler) irrigation."
+rationale = "The crop needs the same water in the root zone, but less is lost on the way: indicative field application efficiency is 60% for surface, 75% for sprinkler and 90% for drip irrigation."
+source = "Brouwer, Prins and Heibloem (1989), FAO Irrigation Water Management Training Manual 4, Annex I, Table 8 (https://www.fao.org/4/t7202e/t7202e08.htm); Per Drop More Crop Operational Guidelines 2023, Ministry of Agriculture and Farmers Welfare"
+when = { irrigation_in = ["flood"], min_deficit = 0.25 }
+fires_for = [{ irrigation = "flood", deficit_ratio = 0.4 }]
+silent_for = [{ irrigation = "drip", deficit_ratio = 0.4 }, { irrigation = "flood", deficit_ratio = 0.1 }, { irrigation = "rain-fed", deficit_ratio = 0.6 }]
+
+[[rule]]
+id = "recharge"
+tip = "Build or maintain recharge structures (farm ponds, recharge pits, check dams) and prefer lower-water crops."
+rationale = "Groundwater here is under stress: the predicted seasonal change is worse than usual, or many mandals are officially Critical or Over-exploited."
+source = "CGWB, Master Plan for Artificial Recharge to Groundwater in India 2020 (https://cgwb.gov.in/cgwbpnm/public/uploads/documents/168613326251844776file.pdf): over-exploited areas are included to improve groundwater levels"
+when = { any = [{ district_pss_in = ["High", "Severe"] }, { min_share_critical_oe = 0.25 }] }
+fires_for = [{ district_pss = "Severe" }, { district_pss = "Normal", share_critical_oe = 0.5 }]
+silent_for = [{ district_pss = "Normal", share_critical_oe = 0.1 }, { district_pss = "Insufficient data" }]
+
+[[rule]]
+id = "lower_water_crop"
+tip = "Consider a lower-water crop this season."
+rationale = "This crop needs more irrigation than most crops that suit this field and season, in a district where groundwater is under stress."
+source = "HydroSense FAO-56 water balance for each suitable crop (spec 7.5)"
+when = { crop_high_water = true }
+fires_for = [{ crop_high_water = true }]
+silent_for = [{ crop_high_water = false }, {}]
+
+[[rule]]
+id = "mulching"
+tip = "Cover the soil with mulch (crop residue) to cut evaporation."
+rationale = "Evaporative demand is high this season (average reference ET of 5 mm/day or more)."
+source = "FAO-56 (Allen et al. 1998), chapter 10, effects of surface mulches (https://www.fao.org/4/x0490e/x0490e0g.htm): mulches are used to reduce evaporation losses from the soil surface"
+when = { min_mean_et0 = 5.0 }
+fires_for = [{ mean_et0 = 5.6 }]
+silent_for = [{ mean_et0 = 4.2 }, {}]

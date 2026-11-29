@@ -1,6 +1,6 @@
 # SPEC.md: HydroSense (Water Scarcity and Agricultural Water Stress Prediction for India)
 
-**Version:** 1.0 (changes in section 24; the original 0.1 text is in Appendix A)
+**Version:** 1.1 (changes in section 24; the original 0.1 text is in Appendix A)
 **Last updated:** 2026-11-29
 **Methodology:** Spec-Driven Development. Every requirement has an ID, and every acceptance criterion (AC) becomes at least one automated test or one recorded measurement.
 
@@ -226,7 +226,7 @@ Commands (one CLI, each step idempotent):
 4. **Soil:** TAW = 1000 × (θFC − θWP) × Zr, with θFC and θWP from SoilGrids water retention (1 km, five layers weighted by thickness down to Zr, sampled to a 0.05° grid; a town point uses the nearest rural cell within about 20 km) or from the FAO-56 texture table (Table 19), and the rooting depth Zr from the crop catalogue. RAW = p × TAW, with p adjusted daily: p = p_table + 0.04 (5 − ETc), limited to 0.1–0.8 (FAO-56 Table 22 footnote). The season starts at field capacity.
 5. **Daily root-zone balance (FAO-56 chapter 8):** depletion Dr(i) = Dr(i−1) − rain(i) − irrigation(i) + ETa(i), kept between 0 and TAW. Water above field capacity becomes deep percolation. Runoff and capillary rise are ignored (assumption). The stress coefficient is Ks = (TAW − Dr) ÷ ((1 − p) × TAW) when Dr > RAW, otherwise 1. ETa = Ks × ETc.
 6. **Rain-fed result:** the deficit ratio R = 1 − ΣETa ÷ ΣETc.
-7. **Irrigation need:** the net irrigation that keeps Dr ≤ RAW. Gross = net ÷ efficiency, with efficiencies flood 0.60, sprinkler 0.75, drip 0.90 (*initial*, in configuration). Volume (m³) = mm × hectares × 10.
+7. **Irrigation need:** the net irrigation that keeps Dr ≤ RAW. Gross = net ÷ efficiency, with field application efficiencies surface (flood) 0.60, sprinkler 0.75, drip 0.90 (Brouwer, Prins and Heibloem 1989, FAO Training Manual 4, Annex I, Table 8). Volume (m³) = mm × hectares × 10.
 8. **Field stress class:**
 
    | Situation | Class |
@@ -251,15 +251,15 @@ District vs district (up to 3 on shared axes), predicted season vs the same seas
 
 ### 7.5 Crop catalogue, suggestions and plan (D-09)
 
-- **Catalogue** (`config/crops.csv`, D-24): 11 crops whose stage lengths, Kc and rooting depth are all in FAO-56 Tables 11, 12 and 22 (rice, wheat, maize, sorghum, pearl millet, groundnut, cotton, soybean, sugarcane, lentil, sunflower), read from the FAO web edition on 2026-11-29; India-specific Table 11 rows are used where they exist; ranges become midpoints, blank Kc ini takes the crop group's value. Chickpea and tur have Kc but no stage lengths in FAO-56, so they wait for a cited source. Seasons, sowing windows, soil textures and temperature ranges for eligibility are added in step 7. **Every value cites its source.**
-- **Eligibility:** the season matches, the field's soil texture is in the crop's list, and the season mean temperature is inside the crop's range.
+- **Catalogue** (`config/crops.csv`, D-24): 11 crops whose stage lengths, Kc and rooting depth are all in FAO-56 Tables 11, 12 and 22 (rice, wheat, maize, sorghum, pearl millet, groundnut, cotton, soybean, sugarcane, lentil, sunflower), read from the FAO web edition on 2026-11-29; India-specific Table 11 rows are used where they exist; ranges become midpoints, blank Kc ini takes the crop group's value. Chickpea and tur have Kc but no stage lengths in FAO-56, so they wait for a cited source. Suitability (`config/crop_suitability.csv`, D-25, D-26): temperature and soil ranges from FAO EcoCrop (UKCEH copy of the database, cross-checked with the Recocrop copy), seasons and season start months from MIRCA2000 for Andhra Pradesh (Portmann et al. 2010). **Every value cites its source.**
+- **Eligibility (D-25):** the season matches (MIRCA2000; sugarcane is a whole-year crop and is not a seasonal suggestion), the field's topsoil texture group (USDA class from SoilGrids sand/silt/clay, grouped light/medium/heavy) is in the crop's EcoCrop **absolute** texture range, and the mean temperature over the crop's growing period (district climatology) is inside its EcoCrop **absolute** range; the reason says whether it is also inside the optimal range. Default sowing is the 15th of the MIRCA2000 season start month (D-26).
 - **Ranking:** the eligible crops are run through the field water balance and ranked by gross irrigation need (ascending), with ties broken by R. Each suggestion shows the need (mm, m³), R and a one-line reason. When the district PSS is High or Severe, crops above the season's median need get a "high water use" badge.
 - **One-year plan:** one crop per season (Kharif, Rabi, optional Zaid), defaulting to the top-ranked crop. The user can swap crops; the annual totals and the difference from another plan update.
 - No market data and no Kaggle "crop recommendation" dataset: its provenance is unknown.
 
 ### 7.6 Conservation suggestions
 
-A rule catalogue (`config/rules.yaml`) in which each rule has a trigger, a tip, a rationale and a source. Examples: flood irrigation with R ≥ 0.25 → drip or sprinkler; district Over-exploited or PSS Severe → recharge structures and avoiding high-water summer crops; high ET season → mulching. Savings that can be computed (for example, a change of irrigation method or crop) come from the water balance and are never hard-coded.
+A rule catalogue (`config/rules.toml`, read with Python's built-in `tomllib`) in which each rule has a structured trigger, a tip, a rationale, a source, and examples it must fire for and stay silent for. Examples: flood irrigation with R ≥ 0.25 → drip or sprinkler; district Over-exploited or PSS Severe → recharge structures and avoiding high-water summer crops; high ET season → mulching. Savings that can be computed (for example, a change of irrigation method or crop) come from the water balance and are never hard-coded.
 
 ### 7.7 Insights
 
@@ -470,12 +470,12 @@ tests/         unit, property, pipeline (fixtures), app
 - [x] **AC-40** (FR-07) Choosing rice shows the paddy limitation notice.
 
 ### Crops, plan and conservation
-- [ ] **AC-41** (FR-08) Suggestions include only crops that meet all eligibility rules; an out-of-season crop is never suggested.
-- [ ] **AC-42** (FR-08) Suggestions are ranked by gross need (ties by R); at least 3 are shown when at least 3 are eligible, each with need (mm, m³), R and a reason; if fewer are eligible, the app says so.
-- [ ] **AC-43** (FR-08) When the district PSS is High or Severe, crops above the season's median need show the "high water use" badge.
-- [ ] **AC-44** (FR-08) The one-year plan defaults to the top crop for each season; swapping a crop updates the annual totals and the difference from another plan.
-- [ ] **AC-45** (FR-09) Each conservation rule fires on its trigger and not otherwise (one test per rule); each tip shows a rationale and a source.
-- [ ] **AC-46** (FR-09) Water savings shown for a change of irrigation method or crop equal the difference of two water-balance runs.
+- [x] **AC-41** (FR-08) Suggestions include only crops that meet all eligibility rules; an out-of-season crop is never suggested.
+- [x] **AC-42** (FR-08) Suggestions are ranked by gross need (ties by R); at least 3 are shown when at least 3 are eligible, each with need (mm, m³), R and a reason; if fewer are eligible, the app says so.
+- [x] **AC-43** (FR-08) When the district PSS is High or Severe, crops above the season's median need show the "high water use" badge.
+- [x] **AC-44** (FR-08) The one-year plan defaults to the top crop for each season; swapping a crop updates the annual totals and the difference from another plan.
+- [x] **AC-45** (FR-09) Each conservation rule fires on its trigger and not otherwise (one test per rule); each tip shows a rationale and a source.
+- [x] **AC-46** (FR-09) Water savings shown for a change of irrigation method or crop equal the difference of two water-balance runs.
 
 ### Scenarios
 - [ ] **AC-47** (FR-10) The levers have the ranges and steps in section 8.
@@ -615,6 +615,8 @@ Fast tests use small fixture files, so the normal suite needs no downloads and n
 | D-22 | 2026-11-29 | Stress class from the predicted seasonal change against the district's own past changes (1991–2020) | Predicted depth against past depths (D-11) | Chosen by the user: all wells read in November 2025 are newer telemetry borewells, so depths are not comparable with the dug-well history; paired changes are |
 | D-23 | 2026-11-29 | Future and missing days of a field season use the district's NASA POWER 2005–2024 daily climatology (precomputed), which is also the fallback when the weather service is down | A 20-year POWER request for each clicked point | **Default chosen while building, to confirm:** POWER's grid (about 50 km) is close to district size; a precomputed table is fast and works offline |
 | D-24 | 2026-11-29 | Crop catalogue limited to crops fully covered by FAO-56 Tables 11, 12 and 22 (11 crops), values cited row by row | Fill gaps (chickpea, tur) from memory or other crops | **Default chosen while building, to confirm:** no invented crop parameters |
+| D-25 | 2026-11-29 | Crop eligibility from FAO EcoCrop **absolute** temperature and texture ranges (optimal shown in the reason); USDA textures grouped light (sand, loamy sand, sandy loam), medium (loam, silt loam, silt, sandy clay loam), heavy (clay loam, silty clay loam, sandy clay, silty clay, clay); sorghum uses the plain species record (EcoPortCode 48747) | Optimal ranges (excluded maize, groundnut, soybean on the mostly clay-loam soils of AP and Telangana) | **Default chosen while building, to confirm** |
+| D-26 | 2026-11-29 | Seasons and default sowing from MIRCA2000 (Andhra Pradesh unit 356001): sowing on the 15th of the season's start month; lentil from the generic pulses row | ICAR-CRIDA district contingency plans (5 crops, old districts); IMD bulletins (short-lived) | **Default chosen while building, to confirm:** the only open calendar covering all crops; it predates the 2014 split and lists no rabi groundnut or sunflower |
 
 ## 22. Open Questions
 
@@ -657,6 +659,7 @@ Fast tests use small fixture files, so the normal suite needs no downloads and n
 | 0.8 | 2026-11-29 | Step 4: trends by Regional Kendall over long-record wells (D-20, to confirm); AC-23 to AC-25 ticked. |
 | 0.9 | 2026-11-29 | Step 5: one model per season with monotonic rainfall and error-quantile ranges (D-21, to confirm); stress class from the predicted change (D-22, user); data gap 2019–2021 and telemetry switch noted; split excludes incomplete years; AC-15 to AC-22 ticked. |
 | 1.0 | 2026-11-29 | Step 6: FAO-56 field water balance with cited crop and soil tables, NASA POWER weather with cache and district-climatology fallback (D-23), soil grid with town fallback, Field planner page; crop catalogue limited to FAO-56-covered crops (D-24); AC-26 to AC-40 ticked. |
+| 1.1 | 2026-11-29 | Step 7: crop suitability from FAO EcoCrop and MIRCA2000 (D-25, D-26, to confirm), suggestions ranked by irrigation need with badges, one-year plan, conservation rules in TOML with cited sources and replayed examples, savings from two balance runs; irrigation efficiencies cited (FAO Training Manual 4); AC-41 to AC-46 ticked. |
 
 ## Appendix A: Original 0.1 Text (kept verbatim)
 

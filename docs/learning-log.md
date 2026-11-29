@@ -204,3 +204,34 @@
 - My own test expected irrigation to equal the whole crop need when there is no rain (480 mm),
   but the code gave 462 mm. The code was right: the crop also used 18 mm of soil water that was
   left depleted at harvest. The test now derives the answer from the water balance itself.
+
+## Step 7: crop suggestions, one-year plan, conservation tips
+
+**What was built**
+- `config/crop_suitability.csv`: seasons and start months (MIRCA2000, Andhra Pradesh) and
+  temperature and soil ranges (FAO EcoCrop) for the 11 crops, each value cited.
+- `domain/crops.py`: USDA texture class, light/medium/heavy groups, eligibility with a reason,
+  ranking, the "high water use" badge, plan totals. `field/suggest.py`: runs every eligible crop
+  through the FAO-56 balance (one weather fetch for all), the plan, and savings.
+- `config/rules.toml` + `domain/rules.py`: four conservation rules with structured triggers,
+  cited sources and examples that the tests replay.
+- The Field planner shows lower-water crops per season, a one-year plan and water-saving tips.
+
+**Why it is designed this way**
+- *Rank by the water a crop would need, not by "best crop".* At a clay-loam point in Ranga
+  Reddy, kharif maize, soybean and sunflower needed no irrigation in 2025 while rice needed
+  about 333 mm; in rabi, wheat needed 770 mm and rice 1,442 mm. The ranking is that number,
+  computed by the same water balance as the field result.
+- *Absolute, not optimal, ranges for eligibility.* EcoCrop's optimal soil for maize is "medium",
+  but almost all of AP and Telangana is clay loam (heavy); using optimal ranges would rule out
+  crops farmers there actually grow. The optimal range is still shown in the reason.
+- *Savings are two runs, not a percentage.* Switching flood to drip keeps the crop's net need
+  the same and changes the efficiency from 60% to 90%: gross = net / efficiency, so 300 mm net
+  needs 500 mm with flood and 333 mm with drip, a saving of 167 mm (1,667 m³ per hectare).
+- *Rules are data, not code.* Each rule's trigger is a set of named conditions; the examples it
+  must fire for and stay silent for live next to it, and a test replays them.
+
+**One thing that could go wrong**
+- The default sowing months come from MIRCA2000, a calendar for undivided Andhra Pradesh
+  around the year 2000; it lists no rabi groundnut or sunflower, so those are not suggested in
+  rabi even though some farmers grow them. The source and this limit are in the spec (D-26).

@@ -46,3 +46,17 @@ def test_unknown_condition_is_an_error():
 def test_applicable_keeps_order():
     ctx = {"irrigation": "flood", "deficit_ratio": 0.5, "district_pss": "High"}
     assert [x.id for x in r.applicable([DRIP, RECHARGE], ctx)] == ["micro", "recharge"]
+
+
+def test_ac_45_every_configured_rule_fires_on_its_trigger_and_not_otherwise():
+    from hydrosense.field import catalogue
+
+    rules = catalogue.load_rules()
+    assert {x.id for x in rules} >= {"micro_irrigation", "recharge", "lower_water_crop", "mulching"}
+    for rule in rules:
+        assert rule.fires_for and rule.silent_for, rule.id
+        for ctx in rule.fires_for:
+            assert r.fires(rule, ctx), (rule.id, ctx)
+        for ctx in rule.silent_for:
+            assert not r.fires(rule, ctx), (rule.id, ctx)
+        assert rule.tip and rule.rationale and rule.source, rule.id

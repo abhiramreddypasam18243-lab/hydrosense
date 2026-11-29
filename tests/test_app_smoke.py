@@ -190,7 +190,7 @@ def field_artefacts(artefacts, monkeypatch):
     from tests.test_season import GEO, climatology, observed_fetch
 
     (artefacts / "districts.geojson").write_text(json.dumps(GEO), encoding="utf-8")
-    grid().to_parquet(artefacts / "soil_grid.parquet")
+    grid().assign(sand=30.0, silt=35.0, clay=35.0).to_parquet(artefacts / "soil_grid.parquet")
     climatology().to_parquet(artefacts / "power_climatology.parquet")
     from hydrosense.field import weather
 
@@ -221,3 +221,20 @@ def test_field_planner_rejects_a_point_outside(field_artefacts):
     at.button[0].click().run()
     assert not at.exception
     assert any("outside" in e.value for e in at.error)
+
+
+def test_field_planner_shows_suggestions_plan_and_tips(field_artefacts):
+    at = AppTest.from_file(str(ROOT / "hydrosense/app/views/field.py"), default_timeout=120).run()
+    at.number_input[0].set_value(17.05)
+    at.number_input[1].set_value(78.05)
+    next(s for s in at.selectbox if s.label == "Irrigation").set_value("flood")
+    at.button[0].click().run()
+    assert not at.exception
+    headers = [h.value for h in at.subheader]
+    assert "Lower-water crops for this field" in headers
+    assert "One-year plan" in headers and "Water-saving tips" in headers
+    plan_pickers = [s for s in at.selectbox if s.key and s.key.startswith("plan_")]
+    assert plan_pickers
+    plan_pickers[0].set_value(plan_pickers[0].options[-1]).run()  # swap a crop: page reruns
+    assert not at.exception
+    assert any(m.label == "Your plan: irrigation for the year" for m in at.metric)

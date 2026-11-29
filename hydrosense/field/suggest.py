@@ -36,16 +36,26 @@ class Suggestions:
     message: str = ""
 
 
-def shared_fetch(base: Callable, today: dt.date) -> Callable:
-    """Fetch the weather once for the longest season and hand out slices."""
+def crop_sowing_date(suit: c.Suitability, season_name: str, year: int) -> dt.date:
+    """Default sowing: the 15th of the month the crop's season starts (MIRCA2000, D-26), else
+    the season's default date. Rabi months before June fall in the next calendar year."""
+    month = suit.sowing_month.get(season_name)
+    if month is None:
+        return dt.date(year, *SEASON_SOWING[season_name])
+    return dt.date(year + 1 if season_name == "rabi" and month < 6 else year, month, 15)
+
+
+def shared_fetch(base: Callable, today: dt.date, start: dt.date | None = None) -> Callable:
+    """Fetch the weather once, from the earliest sowing date, and hand out slices."""
     store: dict = {}
 
-    def fetch(lat, lon, start, end, **kw):
+    def fetch(lat, lon, first, end, **kw):
         if "data" not in store:
-            last = min(start + dt.timedelta(days=420), today - dt.timedelta(days=1))
-            store["data"] = base(lat, lon, start, last, **kw)
+            begin = min(first, start) if start else first
+            last = min(begin + dt.timedelta(days=480), today - dt.timedelta(days=1))
+            store["data"] = base(lat, lon, begin, last, **kw)
         df, elevation = store["data"]
-        return df.loc[str(start) : str(end)], elevation
+        return df.loc[str(first) : str(end)], elevation
 
     return fetch
 
@@ -88,8 +98,8 @@ def suggest(
     texture = soil.lookup(soil_grid, lat, lon, 1.0, soil_override).texture
     result.soil_texture = texture
     result.soil_group = c.texture_group(texture) if texture else None
-    run_fetch = shared_fetch(fetch or weather.fetch_daily, today)
     method = irrigation if irrigation != "rain-fed" else "flood"
+    candidates = []
     for crop in catalogue.load_crops():
         suit = suitability.get(crop.name)
         if suit is None:
@@ -98,13 +108,19 @@ def suggest(
         if result.soil_group is None:
             result.excluded.append((crop.name, "soil texture unknown here"))
             continue
-        t_mean = season_mean_temperature(clim, sowing, crop.length)
+        crop_sowing = crop_sowing_date(suit, season_name, year)
+        t_mean = season_mean_temperature(clim, crop_sowing, crop.length)
         ok, why = c.eligible(suit, season_name, result.soil_group, t_mean)
         if not ok:
             result.excluded.append((crop.name, why))
             continue
+        candidates.append((crop, suit, crop_sowing, t_mean))
+    if candidates:
+        result.sowing = min(s for _, _, s, _ in candidates)
+    run_fetch = shared_fetch(fetch or weather.fetch_daily, today, start=result.sowing)
+    for crop, suit, crop_sowing, t_mean in candidates:
         req = season.FieldRequest(
-            lat, lon, crop.name, sowing, method, source, area_ha, soil_override
+            lat, lon, crop.name, crop_sowing, method, source, area_ha, soil_override
         )
         r = season.run_field(
             req,
@@ -117,9 +133,10 @@ def suggest(
         )
         gross = r.gross_irrigation_mm if irrigation != "rain-fed" else r.net_irrigation_mm
         volume = wb.volume_m3(gross, area_ha) if area_ha else None
+        fit = "optimal" if suit.optimal(t_mean) else "workable"
         reason = (
-            f"suits {season_name} on {texture.lower()} soil at {t_mean:.0f} °C; "
-            f"rain covers {1 - r.deficit_ratio:.0%} of its {r.etc_mm:.0f} mm need"
+            f"sown {crop_sowing:%d %b}; {texture.lower()} soil; {t_mean:.0f} °C is {fit} "
+            f"for it; rain covers {1 - r.deficit_ratio:.0%} of its {r.etc_mm:.0f} mm need"
         )
         result.options.append(
             c.Option(crop.name, gross, r.net_irrigation_mm, r.deficit_ratio, volume, reason)

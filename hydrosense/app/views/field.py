@@ -7,6 +7,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from hydrosense.app import common
+from hydrosense.app.field_suggestions import render_suggestions
 from hydrosense.domain import waterbalance as wb
 from hydrosense.field import catalogue, season, soil
 
@@ -51,7 +52,8 @@ st.caption(
 )
 
 if submitted:
-    req = season.FieldRequest(
+    # Kept only in this browser session (spec 14), so the plan pickers below can rerun the page.
+    st.session_state["field_req"] = season.FieldRequest(
         lat=float(lat),
         lon=float(lon),
         crop=crop,
@@ -61,6 +63,9 @@ if submitted:
         area_ha=float(area) or None,
         soil_override=None if texture.startswith("Automatic") else texture,
     )
+req = st.session_state.get("field_req")
+if req is not None:
+    sowing, irrigation, area = req.sowing, req.irrigation, req.area_ha or 0.0
     with st.spinner("Fetching weather and running the water balance..."):
         r = season.run_field(
             req, geo=geo, soil_grid=grid, climatology=clim, predictions=preds, today=today
@@ -165,5 +170,7 @@ if submitted:
     )
     for note in r.notices:
         st.warning(note)
+
+    render_suggestions(req, r, today)
 
 common.footer()
