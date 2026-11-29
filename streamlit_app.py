@@ -1,0 +1,16 @@
+"""HydroSense entry point: `streamlit run streamlit_app.py`."""
+
+import streamlit as st
+
+from hydrosense.app import common
+
+st.set_page_config(page_title="HydroSense", page_icon="💧", layout="wide")
+common.inject_css()
+
+page = st.navigation(
+    [
+        st.Page("hydrosense/app/views/map.py", title="Map", icon=":material/map:", default=True),
+        st.Page("hydrosense/app/views/about.py", title="About & data", icon=":material/info:"),
+    ]
+)
+page.run()

@@ -1,0 +1,13 @@
+[
+  {
+    "dataset": "district-boundaries-lgd",
+    "provider": "Local Government Directory (Ministry of Panchayati Raj) boundaries, compiled by ramSeraph/indian_admin_boundaries, released in yashveeeeeeer/india-geodata",
+    "url": "https://github.com/yashveeeeeeer/india-geodata/releases/download/admin/districts/LGD_Districts.geojsonl.7z",
+    "licence": "CC0-1.0 per the india-geodata release; no licence asserted upstream; attribute LGD / Ministry of Panchayati Raj",
+    "variables": "district polygons; dtname, stname, dist_lgd, state_lgd, dtcode11",
+    "coverage": "India, 785 districts (file dated 2023-12; AP 2022 set of 26, Telangana 33)",
+    "downloaded_at": "2026-11-29",
+    "sha256": "e4c271135820cb8c6c61167018c661181d7f3292a4c3f647ec2a928304498cd6",
+    "local_path": "data/raw/boundaries/LGD_Districts.geojsonl.7z"
+  }
+]

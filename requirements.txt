@@ -1,0 +1,7 @@
+# Runtime dependencies of the deployed app (Azure installs this file during deployment).
+# Keep it light: the pipeline's heavy geospatial and ML packages are in requirements-pipeline.txt.
+streamlit==1.67.0
+pandas==3.1.1
+numpy==2.5.5
+pyarrow==26.0.1
+plotly==7.2.0

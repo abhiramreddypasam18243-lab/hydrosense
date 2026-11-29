@@ -44,7 +44,14 @@ I am an undergraduate student building this as a graded project. I will be quest
 
 ## Commands
 
-Not yet verified; correct this list as the real commands appear.
+Verified in step 1 (venv at `C:\Users\abhir\.venvs\hydrosense`, Python 3.12):
+
+- Install: `pip install -r requirements-dev.txt` then `pip install -e .`
+- Format and lint: `ruff format .` and `ruff check .`
+- Tests: `pytest` (fast, no network); `pytest -m network` for live downloads
+- Data: `hydro fetch boundaries`, then `hydro boundaries --lgd`
+- App: `python -m streamlit run streamlit_app.py`
+- Deploy: `.\deploy\azure.ps1` (ask before the first run: it creates Azure resources)
 
 ## Git
 

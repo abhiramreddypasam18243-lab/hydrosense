@@ -1,6 +1,6 @@
 # SPEC.md: HydroSense (Water Scarcity and Agricultural Water Stress Prediction for India)
 
-**Version:** 0.3 (changes in section 24; the original 0.1 text is in Appendix A)
+**Version:** 0.4 (changes in section 24; the original 0.1 text is in Appendix A)
 **Last updated:** 2026-11-29
 **Methodology:** Spec-Driven Development. Every requirement has an ID, and every acceptance criterion (AC) becomes at least one automated test or one recorded measurement.
 
@@ -140,6 +140,13 @@ The crop water demand for a soil and crop is **calculated** (section 7.2), not e
 
 **Checked 2026-11-29 from the development machine:** NASA POWER, IMD Pune, India-WRIS, CGWB, geoBoundaries, GitHub and Open-Meteo were reachable; the SoilGrids REST API timed out, so soil comes from a downloaded SoilGrids raster or the FAO-56 texture table.
 
+**Verified 2026-11-29 by downloading samples:**
+- *Boundaries:* the LGD district file (D-15) has the 2022 set of 26 Andhra Pradesh districts and Telangana's 33, with LGD codes. Andhra Pradesh created two more districts (Polavaram, Markapuram) in December 2025; no open boundary file has them yet.
+- *Groundwater:* India-WRIS has a public API (`https://indiawris.gov.in/Dataset/Ground%20Water%20Level`, no key) returning per-well depth, coordinates and dates, with CGWB manual readings four times a year from 1994 and 6-hourly telemetry in recent years. It expects pre-2022 district names, and some stations carry the wrong district label, so every well is placed by its coordinates (point in polygon). Its licence terms are not stated.
+- *CGWB:* yearbooks and the groundwater resource assessments (2004 to 2025) are PDFs only; the site needs a browser user agent.
+- *IMD:* gridded rainfall (0.25°) and temperature (1°) download for 1901 to 2025 through the URLs that `imdlib` uses; cite Pai et al. (2014).
+- *SoilGrids:* WCS fails on the server; texture tiles (250 m) and water-retention layers (1 km and 5 km only) download from `files.isric.org` (CC BY 4.0).
+
 **Facts to re-check before step 2 (record the date checked):**
 - How CGWB well data can be downloaded from India-WRIS (bulk or per state), for which years, and under what terms.
 - Whether `imdlib` still downloads IMD gridded data, and for which years.
@@ -148,7 +155,7 @@ The crop water demand for a soil and crop is **calculated** (section 7.2), not e
 - The licence and attribution text for every dataset (for example, SoilGrids is CC-BY 4.0).
 - The hosting platform's memory, storage and sleep limits (section 13).
 
-**Boundaries (D-05):** one district boundary file is used everywhere, and its source, vintage and licence are recorded in the manifest. In the pilot this matters a lot: Telangana was formed from Andhra Pradesh in 2014, Telangana created new districts in 2016, and Andhra Pradesh reorganised its districts in 2022. Well, rainfall and soil data are joined spatially, so they fit the current boundaries; name-keyed tables need the crosswalk. The map must show India's external boundaries as officially depicted by the Survey of India.
+**Boundaries (D-05, D-15):** one district boundary file is used everywhere, and its source, vintage and licence are recorded in the manifest. In the pilot this matters a lot: Telangana was formed from Andhra Pradesh in 2014, Telangana created new districts in 2016, and Andhra Pradesh reorganised its districts in 2022. Well, rainfall and soil data are joined spatially, so they fit the current boundaries; name-keyed tables need the crosswalk. The map must show India's external boundaries as officially depicted by the Survey of India.
 
 ## 5. Spatial and Temporal Framework
 
@@ -412,7 +419,7 @@ tests/         unit, property, pipeline (fixtures), app
 ### Data and pipeline
 - [ ] **AC-01** (FR-01) Every dataset has a manifest entry: provider, URL, licence, variables, coverage, download date and SHA-256.
 - [ ] **AC-02** (FR-01) Raw files are never modified. Running `hydro build` twice on the same raw files gives identical processed files (same hashes).
-- [ ] **AC-03** (FR-02) One boundary file is used everywhere; every district has a unique ID; the vintage is recorded.
+- [x] **AC-03** (FR-02) One boundary file is used everywhere; every district has a unique ID; the vintage is recorded.
 - [ ] **AC-04** (FR-02) Grid-to-district values are area-weighted. A synthetic district covering half a cell of value 10 and half a cell of value 20 gets 15.
 - [ ] **AC-05** (FR-02) Wells are assigned to districts by point in polygon. Wells with invalid coordinates or outside India are dropped and counted in the QC report.
 - [ ] **AC-06** (FR-02) Readings more than 5 MADs from the well's median are flagged and excluded (unit test with a planted outlier).
@@ -492,7 +499,7 @@ tests/         unit, property, pipeline (fixtures), app
 - [ ] **AC-66** (FR-13) Peak memory during the demo journey stays within the budget in section 13 (measured).
 - [ ] **AC-67** (FR-13) Deployed artefacts ≤ 150 MB and GeoJSON ≤ 10 MB.
 - [ ] **AC-68** (FR-13) The Dockerfile runs the same app locally at `http://localhost:8501`.
-- [ ] **AC-69** (FR-13) No secrets in the repository; the app runs with no API keys.
+- [x] **AC-69** (FR-13) No secrets in the repository; the app runs with no API keys.
 
 ### Evaluation
 - [ ] **AC-70** (FR-14) The split is by water year as in section 9.1; no test-year row is used in training or tuning; the frozen configuration hash is recorded before the single test run.
@@ -593,11 +600,14 @@ Fast tests use small fixture files, so the normal suite needs no downloads and n
 | D-12 | 2026-11-29 | Field weather from NASA POWER (point data, no key, all Penman–Monteith inputs); district rainfall and temperature from IMD grids | IMD for fields too; Open-Meteo | Accepted by the user. One point API is simple to deploy; IMD is more accurate for India but too heavy to ship daily grids to the app |
 | D-13 | 2026-11-29 | Pilot region: Andhra Pradesh and Telangana; the pipeline stays state-agnostic and grows state by state | All-India from the start; Karnataka pilot | Chosen by the user: both states are drought-prone; a smaller region makes data collection and checking faster |
 | D-14 | 2026-11-29 | Public GitHub repository | Private repository | Chosen by the user |
+| D-15 | 2026-11-29 | District boundaries: the LGD districts file (india-geodata release, file dated 2023-12), giving 26 Andhra Pradesh districts (2022 set) and 33 Telangana districts with LGD codes; district IDs are `<state code>-<slug>` and the LGD code is kept for joins | geoBoundaries ADM2 (old AP districts); DataMeet (Census 2011); udit-001 maps (no licence) | Only open file with the current districts and official codes; its total areas match the published state areas within 0.05%. **Default chosen while building, to confirm:** the two December 2025 AP districts are missing, and the licence is CC0 only per the release (no licence asserted upstream) |
 
 ## 22. Open Questions
 
 - [x] Confirm **D-11** (percentile stress classes) and **D-12** (NASA POWER for fields). → both accepted
-- [ ] Which district boundary file (source, vintage, licence), and does it show India's official external boundaries?
+- [x] Which district boundary file? → D-15 (LGD districts, to confirm)
+- [ ] Is the LGD file's licence position (CC0 per the release, nothing asserted upstream, attribute LGD) acceptable, and is it fine to show 26 AP districts until a file with Polavaram and Markapuram appears?
+- [ ] India's official external boundary: needed only when the map shows more than the pilot states (DataMeet's Survey of India outline is a candidate).
 - [x] All-India from the start, or a pilot region first? → D-13 (Andhra Pradesh and Telangana)
 - [ ] How will CGWB well data be downloaded, and for which years? At least 15 years is suggested.
 - [ ] Base period for normals and percentiles: 1991–2020 is suggested (the WMO standard normal period).
@@ -626,6 +636,7 @@ Fast tests use small fixture files, so the normal suite needs no downloads and n
 | 0.1 | 2026-11-29 | First draft: goal, inputs, outputs, requirements, three acceptance criteria (Appendix A) |
 | 0.2 | 2026-11-29 | After review: full spec. Terms defined (D-01); measurable district target with paired-well change (D-02); FAO-56 field balance (D-03); seasonal horizon with rainfall as the scenario (D-04); district unit and single boundary file (D-05); LightGBM quantiles and SHAP (D-06); time-split evaluation with baselines and hypotheses (D-07); clamped, monotonic scenarios (D-08); rule-based crops (D-09); Streamlit stack and deployment (D-10). New proposals D-11 and D-12. User inputs separated from fetched data; "water demand" moved from input to calculated output; vague outputs (comparisons, trends, insights) defined; data sources, data model, architecture, UI, privacy, non-goals, 82 testable ACs, build order, open questions added. |
 | 0.3 | 2026-11-29 | D-11 and D-12 accepted; D-10 host changed to Azure App Service with a zip-deploy script (section 13 rewritten, memory budget 700 MB); D-13 pilot region Andhra Pradesh and Telangana (overview, non-goals, boundary history note, grouped CV in the pilot); D-14 public repository; SoilGrids REST unreachable, raster or texture table used; open questions updated. |
+| 0.4 | 2026-11-29 | Step 1: D-15 boundary file (LGD, to confirm); section 4 records what was verified about boundaries, India-WRIS, CGWB, IMD and SoilGrids; new open questions on the boundary licence and the two new AP districts. |
 
 ## Appendix A: Original 0.1 Text (kept verbatim)
 

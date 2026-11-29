@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hydrosense"
+version = "0.1.0"
+description = "Seasonal groundwater stress and agricultural water stress prediction for Indian districts"
+requires-python = ">=3.12"
+readme = "README.md"
+
+[project.scripts]
+hydro = "hydrosense.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["hydrosense*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = [".claude"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not network'"
+markers = [
+  "network: needs internet access (skipped by default; run with -m network)",
+  "slow: slow test",
+]
+
+[tool.coverage.run]
+source = ["hydrosense"]
+omit = ["hydrosense/app/*"]

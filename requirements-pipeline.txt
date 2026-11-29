@@ -1,0 +1,6 @@
+# Offline data pipeline (hydro fetch / build / features / train / export).
+-r requirements.txt
+geopandas==1.2.0
+shapely==2.2.0
+pyogrio==0.13.0
+pyproj==3.8.0
