@@ -1,0 +1,10 @@
+texture,theta_fc,theta_wp,source
+Sand,0.12,0.045,"FAO-56 Table 19, Sand: FC 0.07-0.17, WP 0.02-0.07 m3/m3 (midpoints)"
+Loamy sand,0.15,0.065,"FAO-56 Table 19, Loamy sand: FC 0.11-0.19, WP 0.03-0.10 m3/m3 (midpoints)"
+Sandy loam,0.23,0.11,"FAO-56 Table 19, Sandy loam: FC 0.18-0.28, WP 0.06-0.16 m3/m3 (midpoints)"
+Loam,0.25,0.12,"FAO-56 Table 19, Loam: FC 0.20-0.30, WP 0.07-0.17 m3/m3 (midpoints)"
+Silt loam,0.29,0.15,"FAO-56 Table 19, Silt loam: FC 0.22-0.36, WP 0.09-0.21 m3/m3 (midpoints)"
+Silt,0.32,0.17,"FAO-56 Table 19, Silt: FC 0.28-0.36, WP 0.12-0.22 m3/m3 (midpoints)"
+Silty clay loam,0.335,0.205,"FAO-56 Table 19, Silt clay loam: FC 0.30-0.37, WP 0.17-0.24 m3/m3 (midpoints)"
+Silty clay,0.36,0.23,"FAO-56 Table 19, Silty clay: FC 0.30-0.42 (printed '0-30 - 0.42'), WP 0.17-0.29 m3/m3 (midpoints)"
+Clay,0.36,0.22,"FAO-56 Table 19, Clay: FC 0.32-0.40, WP 0.20-0.24 m3/m3 (midpoints)"
