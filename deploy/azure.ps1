@@ -43,14 +43,14 @@ if (-not (Test-Path (Join-Path $root "artefacts\districts.geojson"))) {
   throw "artefacts\districts.geojson is missing. Run the pipeline (hydro boundaries) first."
 }
 
-# Sharing a plan: the app goes into the plan's resource group and region.
+# Sharing a plan: the app uses the plan's region but keeps its own resource group.
 $planId = ""
 if ($SharePlanWith) {
   $info = az webapp list --query "[?name=='$SharePlanWith'] | [0].{plan:appServicePlanId, group:resourceGroup, location:location}" -o json | ConvertFrom-Json
   if (-not $info) { throw "Web app $SharePlanWith not found in this subscription." }
   $planId = $info.plan
-  $Group = $info.group
-  Write-Host "Sharing plan $planId (resource group $Group)" -ForegroundColor Green
+  $Location = ($info.location -replace "\s", "").ToLower()  # "India South Central" -> indiasouthcentral
+  Write-Host "Sharing plan $planId ($Location); the app gets its own resource group $Group" -ForegroundColor Green
 }
 
 if (-not $Name) {
@@ -125,6 +125,9 @@ if (-not $exists) {
       $hasPlan = az appservice plan list --resource-group $Group --query "[?name=='$plan'].id" -o tsv
     }
     $planId = $hasPlan
+  }
+  if ((az group exists --name $Group) -ne "true") {
+    Run "resource group $Group in $Location" { az group create --name $Group --location $Location -o none }
   }
   Run "web app $Name (PYTHON:3.12)" {
     az webapp create --name $Name --resource-group $Group --plan $planId --runtime "PYTHON:3.12" -o none
