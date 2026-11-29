@@ -1,6 +1,6 @@
 """FAO-56 single crop coefficient and daily root-zone water balance (chapters 6 and 8).
 
-Pure functions apart from ``load_crops`` (which reads the cited catalogue). Depths in mm.
+Pure functions; the cited catalogue is read by hydrosense.field.catalogue. Depths in mm.
 - Kc curve (eq. 66): constant Kc ini, linear to Kc mid over development, constant mid-season,
   linear to Kc end over the late season.
 - TAW = 1000 (theta_FC - theta_WP) Zr (eq. 82); RAW = p TAW (eq. 83), with p adjusted for the
@@ -13,13 +13,10 @@ Pure functions apart from ``load_crops`` (which reads the cited catalogue). Dept
 
 from __future__ import annotations
 
-import csv
 from dataclasses import dataclass
-from pathlib import Path
 
 import numpy as np
 
-CROPS_CSV = Path(__file__).resolve().parents[2] / "config" / "crops.csv"
 EFFICIENCY = {"flood": 0.60, "sprinkler": 0.75, "drip": 0.90}  # initial (spec 7.2)
 
 
@@ -39,16 +36,6 @@ class Crop:
     @property
     def length(self) -> int:
         return self.l_ini + self.l_dev + self.l_mid + self.l_late
-
-
-def load_crops(path: Path = CROPS_CSV) -> list[Crop]:
-    with open(path, encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-    ints = ("l_ini", "l_dev", "l_mid", "l_late")
-    floats = ("kc_ini", "kc_mid", "kc_end", "zr_m", "p")
-    return [
-        Crop(r["crop"], *(int(r[k]) for k in ints), *(float(r[k]) for k in floats)) for r in rows
-    ]
 
 
 def kc_on_day(crop: Crop, day: float) -> float:

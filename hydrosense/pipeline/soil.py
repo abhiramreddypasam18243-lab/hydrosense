@@ -115,6 +115,25 @@ def sample_grid(raw_dir: Path, step: float = 0.05):
                 vals[inside] = data[rows[inside], cols[inside]]
                 vals[vals == src.nodata] = np.nan
                 out[f"{prefix}_{depth}"] = vals / 1000  # 10^-3 cm3/cm3 -> m3/m3
+    # Topsoil texture (0-30 cm, thickness-weighted) for the crop soil rules: g/kg -> %.
+    top = {"0-5cm": 5, "5-15cm": 10, "15-30cm": 15}
+    for var in ("sand", "silt", "clay"):
+        total = np.zeros(len(out))
+        weight = np.zeros(len(out))
+        for depth, thick in top.items():
+            with rasterio.open(folder / Layer(var, depth).filename) as src:
+                data = src.read(1).astype(float)
+                xs, ys = transform("EPSG:4326", src.crs, out["lon"].tolist(), out["lat"].tolist())
+                rows, cols = (np.asarray(a) for a in rowcol(src.transform, xs, ys))
+                inside = (rows >= 0) & (rows < src.height) & (cols >= 0) & (cols < src.width)
+                vals = np.full(len(out), np.nan)
+                vals[inside] = data[rows[inside], cols[inside]]
+                vals[vals == src.nodata] = np.nan
+            ok = ~np.isnan(vals)
+            total[ok] += vals[ok] * thick
+            weight[ok] += thick
+        with np.errstate(invalid="ignore", divide="ignore"):
+            out[var] = np.where(weight > 0, total / weight / 10, np.nan)
     return out
 
 

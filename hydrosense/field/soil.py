@@ -28,6 +28,17 @@ class Soil:
     theta_fc: float
     theta_wp: float
     source: str
+    texture: str | None = None  # USDA texture class (topsoil), when known
+
+
+def _texture(row: pd.Series) -> str | None:
+    from hydrosense.domain.crops import usda_texture
+
+    vals = [row.get(k) for k in ("sand", "silt", "clay")]
+    if any(v is None or (isinstance(v, float) and math.isnan(v)) for v in vals):
+        return None
+    total = sum(vals)
+    return usda_texture(*(100 * v / total for v in vals)) if total > 0 else None
 
 
 def textures(path: Path = TEXTURES_CSV) -> dict[str, tuple[float, float, str]]:
@@ -64,7 +75,7 @@ def lookup(
     table = textures()
     if override:
         fc, wp, src = table[override]
-        return Soil(fc, wp, f"{override} (your choice; {src})")
+        return Soil(fc, wp, f"{override} (your choice; {src})", override)
     weights = layer_weights(zr_m)
     step = 0.05
     near = grid[
@@ -78,6 +89,6 @@ def lookup(
             if not (math.isnan(fc) or math.isnan(wp)) and fc > wp:
                 km = row["dist"] * 111
                 where = "at this point" if i == 0 and km < 4 else f"nearest rural cell, {km:.0f} km"
-                return Soil(fc, wp, f"SoilGrids 2.0, 1 km ({where})")
+                return Soil(fc, wp, f"SoilGrids 2.0, 1 km ({where})", _texture(row))
     fc, wp, src = table[DEFAULT_TEXTURE]
-    return Soil(fc, wp, f"{src}; no SoilGrids data nearby")
+    return Soil(fc, wp, f"{src}; no SoilGrids data nearby", DEFAULT_TEXTURE)

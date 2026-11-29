@@ -8,7 +8,7 @@ import streamlit as st
 
 from hydrosense.app import common
 from hydrosense.domain import waterbalance as wb
-from hydrosense.field import season, soil
+from hydrosense.field import catalogue, season, soil
 
 common.header(
     "Field planner",
@@ -27,7 +27,7 @@ if geo is None or grid is None or clim is None:
     st.stop()
 
 props = pd.DataFrame([f["properties"] for f in geo["features"]]).sort_values(["state", "name"])
-crops = [c.name for c in wb.load_crops()]
+crops = [c.name for c in catalogue.load_crops()]
 today = dt.date.today()
 
 with st.form("field"):

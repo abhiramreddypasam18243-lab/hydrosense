@@ -16,9 +16,9 @@ import pandas as pd
 
 from hydrosense.domain import fao56
 from hydrosense.domain import waterbalance as wb
+from hydrosense.field import catalogue, weather
 from hydrosense.field import geo as geo_mod
 from hydrosense.field import soil as soil_mod
-from hydrosense.field import weather
 
 WEATHER_COLS = ["tmax", "tmin", "rh_mean", "u2", "rs", "rain"]
 PADDY_NOTICE = (
@@ -122,7 +122,7 @@ def run_field(
             False, "This point is outside the pilot region (Andhra Pradesh and Telangana)."
         )
     did = district["district_id"]
-    crops = {c.name: c for c in wb.load_crops()}
+    crops = {c.name: c for c in catalogue.load_crops()}
     crop = crops[req.crop]
     clim = climatology[climatology["district_id"] == did]
     if clim.empty:

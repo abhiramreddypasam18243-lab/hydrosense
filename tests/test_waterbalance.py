@@ -6,6 +6,7 @@ import pandas as pd
 import pytest
 
 from hydrosense.domain import waterbalance as wb
+from hydrosense.field import catalogue
 
 FIXTURE = wb.Crop("Fixture", 20, 30, 40, 10, 0.3, 1.2, 0.5, 1.0, 0.5)
 
@@ -20,9 +21,9 @@ def test_ac_28_kc_curve_at_stage_boundaries(day, kc):
 
 
 def test_ac_29_crop_catalogue_is_complete_and_cited():
-    crops = wb.load_crops()
+    crops = catalogue.load_crops()
     assert len(crops) >= 10
-    df = pd.read_csv(wb.CROPS_CSV)
+    df = pd.read_csv(catalogue.CROPS_CSV)
     for col in ("source_stages", "source_kc", "source_root"):
         assert df[col].str.startswith("FAO-56 Table").all(), col
     for c in crops:

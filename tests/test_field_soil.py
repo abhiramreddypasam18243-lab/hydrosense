@@ -57,3 +57,10 @@ def test_ac_30_user_override_replaces_soilgrids():
     result = s.lookup(grid(), 17.0, 78.0, zr_m=1.0, override="Clay")
     assert result.theta_fc == pytest.approx(0.36) and result.theta_wp == pytest.approx(0.22)
     assert "your choice" in result.source
+
+
+def test_texture_comes_from_the_same_cell():
+    g = grid().assign(sand=40.0, silt=40.0, clay=20.0)  # USDA: Loam
+    assert s.lookup(g, 17.0, 78.0, zr_m=1.0).texture == "Loam"
+    assert s.lookup(grid(), 17.0, 78.0, zr_m=1.0).texture is None  # no texture columns
+    assert s.lookup(grid(), 17.0, 78.0, zr_m=1.0, override="Clay").texture == "Clay"
