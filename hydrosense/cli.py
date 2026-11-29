@@ -145,7 +145,7 @@ def cmd_build(args: argparse.Namespace) -> None:
 
     processed = Path(args.processed)
     districts = gpd.read_parquet(processed / "districts.parquet")
-    qc_path = config.ROOT / "data" / "qc_report.json"
+    qc_path = Path(args.qc) if args.qc else config.ROOT / "data" / "qc_report.json"
     report = json.loads(qc_path.read_text("utf-8")) if qc_path.exists() else {}
     if args.only in (None, "climate"):
         report["climate"] = build.build_climate(Path(args.raw), districts, processed)
@@ -153,6 +153,52 @@ def cmd_build(args: argparse.Namespace) -> None:
         report["wells"] = build.build_wells(Path(args.raw), districts, processed)
     build.write_qc(report, qc_path)
     print(json.dumps(report, indent=2))
+
+
+def cmd_features(args: argparse.Namespace) -> None:
+    import geopandas as gpd
+    import pandas as pd
+
+    from hydrosense.pipeline import features
+
+    processed = Path(args.processed)
+    districts = gpd.read_parquet(processed / "districts.parquet")
+    points = districts.to_crs("EPSG:4326").geometry.representative_point()
+    centroids = pd.DataFrame(
+        {
+            "district_id": districts["district_id"],
+            "lat": points.y.round(4),
+            "lon": points.x.round(4),
+        }
+    )
+    climate_windows = pd.read_parquet(processed / "climate_district_window.parquet")
+    table = features.build_features(
+        pd.read_parquet(processed / "district_season_gw.parquet"),
+        pd.read_parquet(processed / "gw_changes.parquet"),
+        climate_windows,
+        centroids,
+    )
+    table.to_parquet(processed / "features.parquet", index=False)
+    print(f"{len(table)} feature rows, {int(table['target_change_m'].notna().sum())} with a target")
+
+
+def cmd_pipeline(args: argparse.Namespace) -> None:
+    """Offline steps in order: boundaries -> build -> features (AC-11)."""
+    common = ["--raw", args.raw]
+    main(
+        [
+            "boundaries",
+            "--lgd",
+            *common,
+            "--processed",
+            str(Path(args.processed) / "districts.parquet"),
+            "--artefacts",
+            args.artefacts,
+        ]
+        + (["--src", args.boundaries_src] if args.boundaries_src else [])
+    )
+    main(["build", *common, "--processed", args.processed] + (["--qc", args.qc] if args.qc else []))
+    main(["features", "--processed", args.processed])
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -188,7 +234,20 @@ def main(argv: list[str] | None = None) -> None:
     b.add_argument("--only", choices=["climate", "wells"])
     b.add_argument("--raw", default=str(config.raw_dir()))
     b.add_argument("--processed", default=str(config.processed_dir()))
+    b.add_argument("--qc", help="QC report path (default data/qc_report.json in the repo)")
     b.set_defaults(func=cmd_build)
+
+    ft = sub.add_parser("features", help="processed tables -> features.parquet (AC-13)")
+    ft.add_argument("--processed", default=str(config.processed_dir()))
+    ft.set_defaults(func=cmd_features)
+
+    pl = sub.add_parser("pipeline", help="boundaries + build + features in one go (AC-11)")
+    pl.add_argument("--raw", default=str(config.raw_dir()))
+    pl.add_argument("--processed", default=str(config.processed_dir()))
+    pl.add_argument("--artefacts", default="artefacts")
+    pl.add_argument("--qc")
+    pl.add_argument("--boundaries-src", help="override the LGD boundary file (fixtures)")
+    pl.set_defaults(func=cmd_pipeline)
 
     args = parser.parse_args(argv)
     args.func(args)

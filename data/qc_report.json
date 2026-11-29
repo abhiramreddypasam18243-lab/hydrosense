@@ -6,5 +6,26 @@
       2025
     ],
     "districts_without_rain": 0
+  },
+  "wells": {
+    "change_rows": 3391,
+    "change_rows_with_target": 3173,
+    "district_seasons_with_level": 7160,
+    "districts_total": 59,
+    "districts_with_any_target": 59,
+    "flagged_outliers": 3113,
+    "readings": 881382,
+    "readings_by_mode": {
+      "Manual": 124331,
+      "Telemetric": 757051
+    },
+    "stations_in": 4524,
+    "stations_outside": 276,
+    "stations_placed": 4248,
+    "targets_by_season": {
+      "post": 1603,
+      "pre": 1570
+    },
+    "well_months": 128241
   }
 }

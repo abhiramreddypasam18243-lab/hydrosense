@@ -1,5 +1,16 @@
 [
   {
+    "dataset": "cgwb-groundwater-levels",
+    "provider": "Central Ground Water Board, via the India-WRIS public API (indiawris.gov.in)",
+    "url": "https://indiawris.gov.in/Dataset/Ground%20Water%20Level",
+    "licence": "Not stated by India-WRIS (checked 2026-11-29); attribute India-WRIS and CGWB",
+    "variables": "depth to water level (m below ground) per well and date; coordinates; well type",
+    "coverage": "Andhra Pradesh and Telangana district names in config/indiawris_districts.json; January, May, August and November of each year; 1994-2025",
+    "downloaded_at": "2026-11-29",
+    "sha256": "0e15f194ddf8b95f0c10b1fce7f838093fad97698132ce144e36f4dfcb3bb032",
+    "local_path": "raw/indiawris/gwl"
+  },
+  {
     "dataset": "cgwb-gwra-compilations",
     "provider": "Central Ground Water Board, National Compilation on Dynamic Ground Water Resources",
     "url": "https://cgwb.gov.in/ground-water-resource-assessment-0",
