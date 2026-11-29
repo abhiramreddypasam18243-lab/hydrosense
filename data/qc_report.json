@@ -1,4 +1,25 @@
 {
+  "assessments": {
+    "rows": 346,
+    "rows_inconsistent": 0,
+    "unmatched_names_in_current_years": [],
+    "years_matching_current_districts": [
+      2022,
+      2023,
+      2024,
+      2025
+    ],
+    "years_parsed": [
+      2009,
+      2011,
+      2013,
+      2017,
+      2022,
+      2023,
+      2024,
+      2025
+    ]
+  },
   "climate": {
     "climate_rows": 12213,
     "climate_years": [

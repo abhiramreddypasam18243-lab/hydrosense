@@ -105,3 +105,5 @@
 **One thing that could go wrong**
 - A single reading of −286 m slipped past the 5-MAD rule because its well had too few readings
   to judge; a physical range (−10 m to 200 m) now catches such values in any well.
+
+- *Assessment tables:* wrapped PDF rows were read by cell position (pdfplumber), and each row was checked against itself: stage of extraction = extraction ÷ extractable resource × 100 (Alluri Sitharama Raju 2025: 2,146.48 ÷ 50,117.56 × 100 = 4.28%, as printed). All 346 rows from 8 assessment years pass. District averages hide stressed mandals (56 of 59 districts are Safe in 2025), so the official layer will also show the share of critical and over-exploited mandals.

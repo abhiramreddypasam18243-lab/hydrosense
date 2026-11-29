@@ -151,6 +151,13 @@ def cmd_build(args: argparse.Namespace) -> None:
         report["climate"] = build.build_climate(Path(args.raw), districts, processed)
     if args.only in (None, "wells"):
         report["wells"] = build.build_wells(Path(args.raw), districts, processed)
+    if args.only in (None, "assessments"):
+        import pandas as pd
+
+        crosswalk = pd.read_csv(config.ROOT / "config" / "name_crosswalk.csv")
+        report["assessments"] = build.build_assessments(
+            Path(args.raw), districts, processed, crosswalk
+        )
     build.write_qc(report, qc_path)
     print(json.dumps(report, indent=2))
 
@@ -231,7 +238,7 @@ def main(argv: list[str] | None = None) -> None:
     p.set_defaults(func=cmd_boundaries)
 
     b = sub.add_parser("build", help="raw -> processed tables and QC report (AC-02, AC-12)")
-    b.add_argument("--only", choices=["climate", "wells"])
+    b.add_argument("--only", choices=["climate", "wells", "assessments"])
     b.add_argument("--raw", default=str(config.raw_dir()))
     b.add_argument("--processed", default=str(config.processed_dir()))
     b.add_argument("--qc", help="QC report path (default data/qc_report.json in the repo)")

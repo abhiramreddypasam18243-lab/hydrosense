@@ -106,6 +106,58 @@ def build_wells(raw_dir: Path, districts: gpd.GeoDataFrame, out_dir: Path) -> di
     }
 
 
+def build_assessments(
+    raw_dir: Path, districts: gpd.GeoDataFrame, out_dir: Path, crosswalk: pd.DataFrame
+) -> dict:
+    """District stage of extraction from every readable assessment PDF (D-17, AC-09).
+
+    Years whose districts match the current boundaries get a district_id; older years (undivided
+    or pre-2022 districts) are kept with district_id empty, for reference only."""
+    from hydrosense.pipeline import assessments
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    frames = []
+    for (year, part), _url in sorted(assessments.COMPILATIONS.items()):
+        path = assessments.path_for(raw_dir, year, part)
+        if part != "main" or not path.exists():
+            continue
+        df = assessments.parse_pdf(path, year)
+        if not df.empty:
+            frames.append(df)
+    if not frames:
+        return {"years_parsed": []}
+    table = pd.concat(frames, ignore_index=True)
+    names = table[["state", "district_name"]]
+    matched, _ = assessments.match_districts(
+        names, districts[["district_id", "name", "state"]], crosswalk
+    )
+    table["district_id"] = matched["district_id"].to_numpy()
+    counts = table.groupby("year")["district_id"].apply(lambda s: s.notna().sum())
+    # A year uses the current districts when nearly all its names match (>= 90%).
+    current_years = [int(y) for y, n in counts.items() if n >= 0.9 * len(districts)]
+    table.loc[~table["year"].isin(current_years), "district_id"] = None
+    table["derived_category"] = [
+        assessments.derived_category(s) if pd.notna(s) else None for s in table["soe_pct"]
+    ]
+    table.to_parquet(out_dir / "gwra_district.parquet", index=False)
+    unmatched = sorted(
+        {
+            (s, n)
+            for s, n, y, i in zip(
+                table.state, table.district_name, table.year, table.district_id, strict=True
+            )
+            if y in current_years and i is None
+        }
+    )
+    return {
+        "years_parsed": sorted(int(y) for y in table["year"].unique()),
+        "years_matching_current_districts": current_years,
+        "rows": int(len(table)),
+        "rows_inconsistent": int((~table["consistent"]).sum()),
+        "unmatched_names_in_current_years": [list(u) for u in unmatched],
+    }
+
+
 def write_qc(report: dict, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(report, indent=2, sort_keys=True, default=_jsonable) + "\n", "utf-8")
