@@ -8,13 +8,13 @@ from __future__ import annotations
 
 import datetime as dt
 import math
+from typing import TYPE_CHECKING
 
-import geopandas as gpd
 import numpy as np
 import pandas as pd
-from shapely.geometry import box
 
-from hydrosense.pipeline.boundaries import EQUAL_AREA_CRS
+if TYPE_CHECKING:
+    import geopandas as gpd
 
 WINDOWS = {"monsoon": ((6, 1), (10, 31), 0), "rabi": ((11, 1), (4, 30), 1)}
 BASE_PERIOD = (1991, 2020)  # suggested in spec section 22 (WMO standard normal)
@@ -33,6 +33,13 @@ def grid_weights(
     Returns an array (district, lat * lon) in the order of ``districts`` rows; cells are
     flattened row by row (lat-major), like ``data.reshape(days, -1)``.
     """
+    # Pipeline-only packages, imported here so the app (which needs this module's window dates
+    # and base period through the model) runs without them.
+    import geopandas as gpd
+    from shapely.geometry import box
+
+    from hydrosense.pipeline.boundaries import EQUAL_AREA_CRS
+
     half = step / 2
     cells = gpd.GeoDataFrame(
         {"cell": np.arange(len(lats) * len(lons))},
