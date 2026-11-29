@@ -1,6 +1,6 @@
 # SPEC.md: HydroSense (Water Scarcity and Agricultural Water Stress Prediction for India)
 
-**Version:** 0.5 (changes in section 24; the original 0.1 text is in Appendix A)
+**Version:** 0.6 (changes in section 24; the original 0.1 text is in Appendix A)
 **Last updated:** 2026-11-29
 **Methodology:** Spec-Driven Development. Every requirement has an ID, and every acceptance criterion (AC) becomes at least one automated test or one recorded measurement.
 
@@ -110,7 +110,7 @@ The crop water demand for a soil and crop is **calculated** (section 7.2), not e
 | **Water stress** | Pressure on the resource: how much is used relative to how much is renewably available. CGWB measures it as the stage of extraction. |
 | **Agricultural water stress** | A crop's water need is not met by rain and soil water (rain-fed) or by reliable irrigation (irrigated). |
 | **Stage of extraction (SoE)** | CGWB: annual groundwater extraction ÷ annual extractable groundwater resource × 100%. |
-| **Official CGWB category** | Safe (SoE ≤ 70%), Semi-critical (70–90%), Critical (90–100%), Over-exploited (> 100%). Some units are classed Saline. |
+| **Official CGWB category** | CGWB categorises assessment units (mandals, blocks), not districts: Safe (SoE ≤ 70%), Semi-critical (70–90%), Critical (90–100%), Over-exploited (> 100%); some units are Saline. At district level CGWB publishes the district SoE and the number of units in each category. The app's district category is **derived** from the district SoE with the same thresholds and labelled as derived (D-17). |
 | **Depth to water level** | Metres below ground level (m bgl). A larger depth means less accessible groundwater. |
 | **Benchmark readings** | CGWB measures wells about four times a year. v1 predicts the **pre-monsoon (May)** and **post-monsoon (November)** readings. |
 | **Water year** | June of year *y* to May of year *y + 1*. |
@@ -142,8 +142,8 @@ The crop water demand for a soil and crop is **calculated** (section 7.2), not e
 
 **Verified 2026-11-29 by downloading samples:**
 - *Boundaries:* the LGD district file (D-15) has the 2022 set of 26 Andhra Pradesh districts and Telangana's 33, with LGD codes. Andhra Pradesh created two more districts (Polavaram, Markapuram) in December 2025; no open boundary file has them yet.
-- *Groundwater:* India-WRIS has a public API (`https://indiawris.gov.in/Dataset/Ground%20Water%20Level`, no key) returning per-well depth, coordinates and dates, with CGWB manual readings four times a year from 1994 and 6-hourly telemetry in recent years. It expects pre-2022 district names, and some stations carry the wrong district label, so every well is placed by its coordinates (point in polygon). Its licence terms are not stated.
-- *CGWB:* yearbooks and the groundwater resource assessments (2004 to 2025) are PDFs only; the site needs a browser user agent.
+- *Groundwater:* India-WRIS has a public API (`https://indiawris.gov.in/Dataset/Ground%20Water%20Level`, no key) returning per-well depth, coordinates and dates, with CGWB manual readings four times a year from 1994 and 6-hourly telemetry in recent years. It expects pre-2022 district names, and some stations carry the wrong district label, so every well is placed by its coordinates (point in polygon). Its licence terms are not stated. Telemetric stations report depth below ground as a **negative** number (98.7% of telemetric readings negative, median −7.3 m; manual readings 0.3%, median +4.5 m), so their sign is flipped to the manual convention.
+- *CGWB:* yearbooks and the groundwater resource assessments (2004 to 2025) are PDFs only; table rows wrap, so they are read with pdfplumber by cell position (D-18), and every row is checked against its own columns (SoE = extraction ÷ extractable resource).
 - *IMD:* gridded rainfall (0.25°) and temperature (1°) download for 1901 to 2025 through the URLs that `imdlib` uses; cite Pai et al. (2014).
 - *SoilGrids:* WCS fails on the server; texture tiles (250 m) and water-retention layers (1 km and 5 km only) download from `files.isric.org` (CC BY 4.0). The 1 km files answer HTTP range requests, so only the pilot window is read. Built-up areas (town centres) and water bodies are no-data in SoilGrids, so a field there needs a fallback (nearest valid pixel or the texture table).
 - *Raw data location:* raw and processed data live outside the repository and outside OneDrive (`HYDROSENSE_DATA`, here `C:\Users\abhir\hydrosense-data`); manifest paths are relative to it.
@@ -163,6 +163,7 @@ The crop water demand for a soil and crop is **calculated** (section 7.2), not e
 - **Spatial unit:** the district (D-05). Wells and grid cells are joined to districts **spatially** (point in polygon; area-weighted overlap), so they work with any boundary vintage. Tables keyed by district name (assessments, crop statistics) are joined through a **name crosswalk**, with every unmatched name listed in the QC report.
 - **Grid to district:** a district's value is the area-weighted mean of the grid cells it overlaps.
 - **Wells to district:** a district's level is the median over its valid wells. The district **change** between two readings is the median over wells that have both readings ("paired wells"). This avoids false jumps when wells are added to or dropped from the network.
+- **Prediction date:** the date of the last reading before the window (May for a November target, November for a May target). Every non-scenario feature must use only information up to that date; the leakage guard enforces it.
 - **Prediction horizon (D-04):** the next benchmark reading (May or November). Rainfall and temperature in the prediction window are **scenario inputs**: normal by default, or changed by the user.
 - **Field time frame:** one cropping season from the sowing date. Days up to today use observed weather; later days use the point's daily climatology (mean of the last 20 years, *initial*), scaled by the scenario.
 
@@ -181,7 +182,9 @@ Commands (one CLI, each step idempotent):
 
 **Quality control rules (*initial*):**
 - Wells with missing or invalid coordinates, or coordinates outside India, are dropped and counted.
-- A reading more than 5 median absolute deviations from that well's own median is flagged and excluded.
+- A reading more than 5 median absolute deviations from that well's own median is flagged and excluded (MAD floored at 0.1 m; wells with at least 5 readings).
+- A depth outside −10 m to 200 m is physically implausible and is flagged in any well.
+- Telemetric wells are reduced to the median of their readings in each benchmark month.
 - A district-season with fewer than 3 paired wells has no target and shows "insufficient data" in the app.
 - A district with fewer than 10 years of same-season history has no percentile class ("insufficient history").
 
@@ -193,7 +196,7 @@ Commands (one CLI, each step idempotent):
 - **Rows:** one per district × water year × target season (May or November).
 - **Features (all known before the target date, except the declared scenario inputs):**
   - last district median depth; depth at the same season last year; change over the last year
-  - the January and August readings when available
+  - the most recent off-season reading **before** the window: January for a November target, August for a May target (the other one lies inside the window and would leak)
   - window rainfall (mm) and window rainfall anomaly (%): **scenario inputs**
   - window mean Tmax and Tmin anomaly: **scenario inputs**
   - previous window's rainfall anomaly
@@ -603,6 +606,8 @@ Fast tests use small fixture files, so the normal suite needs no downloads and n
 | D-14 | 2026-11-29 | Public GitHub repository | Private repository | Chosen by the user |
 | D-15 | 2026-11-29 | District boundaries: the LGD districts file (india-geodata release, file dated 2023-12), giving 26 Andhra Pradesh districts (2022 set) and 33 Telangana districts with LGD codes; district IDs are `<state code>-<slug>` and the LGD code is kept for joins | geoBoundaries ADM2 (old AP districts); DataMeet (Census 2011); udit-001 maps (no licence) | Only open file with the current districts and official codes; its total areas match the published state areas within 0.05%. **Default chosen while building, to confirm:** the two December 2025 AP districts are missing, and the licence is CC0 only per the release (no licence asserted upstream) |
 | D-16 | 2026-11-29 | Add rasterio to the pipeline (not the app) to read SoilGrids GeoTIFFs by window | FAO-56 texture table only | Chosen by the user; real soil water-holding capacity per location |
+| D-17 | 2026-11-29 | District official layer = CGWB district stage of extraction (%) with a category derived from CGWB's unit thresholds, labelled as derived, plus the share of over-exploited and critical units | Show only unit counts | Accepted by the user: CGWB categorises units, not districts |
+| D-18 | 2026-11-29 | Add pdfplumber to the pipeline (not the app) to read the CGWB assessment tables by cell position | Plain text extraction; hand entry | Chosen by the user: wrapped rows otherwise land on the wrong district |
 
 ## 22. Open Questions
 
@@ -640,6 +645,7 @@ Fast tests use small fixture files, so the normal suite needs no downloads and n
 | 0.3 | 2026-11-29 | D-11 and D-12 accepted; D-10 host changed to Azure App Service with a zip-deploy script (section 13 rewritten, memory budget 700 MB); D-13 pilot region Andhra Pradesh and Telangana (overview, non-goals, boundary history note, grouped CV in the pilot); D-14 public repository; SoilGrids REST unreachable, raster or texture table used; open questions updated. |
 | 0.4 | 2026-11-29 | Step 1: D-15 boundary file (LGD, to confirm); section 4 records what was verified about boundaries, India-WRIS, CGWB, IMD and SoilGrids; new open questions on the boundary licence and the two new AP districts. |
 | 0.5 | 2026-11-29 | Step 2: D-16 rasterio; SoilGrids window reads and urban no-data noted; raw data kept outside the repository (HYDROSENSE_DATA). |
+| 0.6 | 2026-11-29 | Step 3 so far: telemetry sign convention, physical depth range and telemetry monthly median added to QC; prediction date defined; off-season reading before the window (not January and August both); D-17 district official layer (derived category), D-18 pdfplumber. |
 
 ## Appendix A: Original 0.1 Text (kept verbatim)
 

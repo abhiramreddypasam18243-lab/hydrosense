@@ -72,3 +72,36 @@
   Adilabad. The download was fine: SoilGrids masks built-up areas, and those points were town
   centres. Rural points nearby gave field capacity 0.26–0.35, wilting point 0.17–0.20 and
   sand + silt + clay = 1,000 g/kg. The field planner will need a fallback for town pixels.
+
+## Step 3: cleaning, quality control, aggregation, features
+
+**What was built**
+- `hydro build`: wells → monthly values → districts (point in polygon) → outlier flags →
+  district levels and paired-well changes; IMD grids → area-weighted daily district series →
+  window totals, normals (1991–2020), anomalies and IMD categories; a QC report.
+- `hydro features`: one row per district × water year × target season with history features,
+  scenario inputs and the target, guarded against leakage. `hydro pipeline` runs boundaries,
+  build and features in one go.
+- Real data: 881,382 readings → 4,248 wells in districts (276 outside dropped) → 3,173
+  district-season targets covering all 59 districts, 1994–2025.
+
+**Why it is designed this way**
+- *Paired-well change.* If a deep new well joins the network, the district median jumps even
+  though no water level moved. Example: May wells 10, 12, 14 m; November the same wells at
+  8, 10, 12 m plus a new well at 40 m. Medians 12 → 11 m suggest −1 m, but every well rose
+  2 m. The median of per-well differences gives the true −2 m.
+- *Area-weighted grid averages.* A district covering half of a 10 mm cell and half of a 20 mm
+  cell gets 15 mm; if one cell is missing, the weights of the others are rescaled.
+- *Leakage guard.* Every feature records the date of its newest information and must not be
+  later than the prediction date (the last reading before the window). The August reading lies
+  inside the June–October window, so it cannot help predict November; the guard rejects it if
+  someone adds it (a test plants exactly this leak). Rainfall inside the window is allowed only
+  because it is a declared scenario input.
+- *Long-term mean from earlier years only.* The 2015 feature averages 2012–2014, never 2016.
+- *Check the data before trusting it.* Telemetric stations report depth as a negative number
+  (98.7% of their readings negative, median −7.3 m against +4.5 m for manual wells). Without
+  flipping the sign, every recent well would have looked 7 m above ground.
+
+**One thing that could go wrong**
+- A single reading of −286 m slipped past the 5-MAD rule because its well had too few readings
+  to judge; a physical range (−10 m to 200 m) now catches such values in any well.
