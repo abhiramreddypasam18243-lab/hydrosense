@@ -115,6 +115,7 @@ def run_field(
     predictions: pd.DataFrame | None,
     today: dt.date,
     fetch: Callable | None = None,
+    pss_override: str | None = None,
 ) -> FieldResult:
     district = geo_mod.district_at(geo, req.lat, req.lon)
     if district is None:
@@ -150,6 +151,8 @@ def run_field(
         row = predictions[(predictions.district_id == did) & (predictions.scenario == "baseline")]
         if not row.empty and pd.notna(row["pss_class"].iloc[0]):
             pss = str(row["pss_class"].iloc[0])
+    if pss_override is not None:  # a scenario's own district outlook (spec section 8)
+        pss = pss_override
 
     result = FieldResult(
         True,

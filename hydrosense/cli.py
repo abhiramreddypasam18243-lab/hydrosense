@@ -262,12 +262,15 @@ def cmd_train(args: argparse.Namespace) -> None:
         "val_coverage_80": float(np.mean((truth >= pred["q10"]) & (truth <= pred["q90"]))),
         "note": "fixed parameters; test years not used (step 10 evaluates them once)",
     }
-    model = district.train(
-        table[~table.water_year.isin(years["test"])] if args.exclude_test else table
-    )
+    from hydrosense.models import scenario
+
+    fit_rows = table[~table.water_year.isin(years["test"])] if args.exclude_test else table
+    model = district.train(fit_rows)
     entry = district.registry_entry(model, table, metrics)
+    ranges = scenario.training_ranges(fit_rows)  # scenario clamping (spec 8, AC-48)
     for folder in (processed / "model", Path(args.artefacts) / "model"):
         district.save(model, folder, entry)
+        ranges.to_parquet(folder / "training_ranges.parquet", index=False)
     print(json.dumps({k: entry[k] for k in ("version", "rows", "metrics")}, indent=2))
 
 

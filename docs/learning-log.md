@@ -235,3 +235,46 @@
 - The default sowing months come from MIRCA2000, a calendar for undivided Andhra Pradesh
   around the year 2000; it lists no rabi groundnut or sunflower, so those are not suggested in
   rabi even though some farmers grow them. The source and this limit are in the spec (D-26).
+
+## Step 8: scenarios
+
+**What was built**
+- `domain/scenario.py`: the lever ranges (rainfall −40..+40% in 5s, temperature 0..+2 °C in
+  0.5s, sowing ±30 days), snapping a value onto a lever, clamping, and turning the scenario
+  into URL query parameters and back.
+- `models/scenario.py`: the district prediction on demand. `hydro train` now saves each
+  district-season's training range of rainfall and temperature next to the model; the
+  scenario is clamped to it and the notice says which value was used.
+- `field/scenario.py`: the same field run twice (baseline and scenario) with one weather fetch.
+- The Scenarios page: baseline and scenario side by side for the groundwater outlook and for a
+  typical field at the district centre, with differences in m, class, mm and m³; the page
+  address holds every lever, so a copied link reproduces the result.
+- `forecast.py` was split so the precomputed predictions and the on-demand ones use the same
+  function (the exported predictions file is byte-for-byte unchanged).
+
+**Why it is designed this way**
+- *Clamping.* A tree only knows the rainfall values it was trained on. Suppose Ranga Reddy's
+  driest rabi season in training was −85% and its warmest was +1.97 °C. Asking for −40% rain
+  is inside the range, so the model uses −40%. Asking for +2 °C is outside, so the model uses
+  +1.97 °C and says so. Beyond the range the trees would return the edge value anyway, and the
+  user would wrongly read "temperature has no effect". In the real data, rainfall is never
+  clamped (rabi rainfall varied from about −82% to +182% of normal), but +2 °C is clamped in 43
+  of 44 districts.
+- *Irrigation tops up to RAW (D-27).* With TAW = 80 mm and p = 0.46, RAW = 36.8 mm. If the
+  soil would end a day 40 mm short, the top-up adds 3.2 mm so it ends at 36.8 mm. The old rule
+  refilled the whole 40 mm. Refilling counts water the crop never uses before harvest, so the
+  season total jumped by a whole refill (about 90 mm) between −35% and −30% rain, and rose
+  from 418 to 430 mm when rain went from −10% to −5%. With the top-up, more rain can only lower
+  the depletion on that day and every later day, so the need can never rise. A property test
+  checks this.
+- *The field in a scenario is the district centre (D-28).* A link must reproduce the result
+  (AC-51), but putting someone's field coordinates in a URL would store them in browser
+  histories and server logs (spec 14).
+- *The model now runs in the app.* LightGBM and SciPy moved to the runtime requirements.
+  Predicting one row takes milliseconds; nothing is trained online.
+
+**One thing that could go wrong**
+- The district prediction is for the next reading in the data (May 2026), while the field
+  season is the coming one (rabi 2026–27 or kharif 2027). Both are labelled with their own
+  season and year, but a user could read them as the same season. When newer well readings
+  arrive, re-running `hydro train` and `hydro export` moves the district prediction forward.

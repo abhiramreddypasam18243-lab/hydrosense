@@ -5,3 +5,6 @@ pandas==3.1.1
 numpy==2.5.5
 pyarrow==26.0.1
 plotly==7.2.0
+# On-demand district scenarios load the exported model (spec 8, step 8).
+lightgbm==4.7.0
+scipy==1.18.1

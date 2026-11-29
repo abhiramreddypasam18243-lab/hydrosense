@@ -84,9 +84,27 @@ def test_irrigated_run_has_no_stress():
     b = wb.run_balance(np.full(n, 6.0), np.zeros(n), np.ones(n), 80.0, 0.5, irrigate=True)
     assert np.allclose(b.eta, b.etc)
     # No rain: the crop's water comes from irrigation plus the soil water it uses up, so
-    # irrigation = sum(ETc) - depletion left at harvest (here 480 - 18 = 462 mm).
+    # irrigation = sum(ETc) - depletion left at harvest. ETc = 6 mm/day, so
+    # p = 0.5 + 0.04 (5 - 6) = 0.46 and RAW = 0.46 x 80 = 36.8 mm; the top-up policy ends the
+    # season exactly at RAW: 480 - 36.8 = 443.2 mm.
     assert b.irrigation.sum() == pytest.approx(b.etc.sum() - b.dr[-1], abs=0.1)
+    assert b.irrigation.sum() == pytest.approx(443.2, abs=0.01)
     assert b.dr[-1] <= 0.5 * 80.0 + 1e-9  # never left beyond RAW
+
+
+def test_irrigation_need_never_rises_with_more_rain():
+    """Top-up to RAW (D-27): more rain on any day can only lower the depletion that day and
+    after, so the seasonal net irrigation is non-increasing in rain."""
+    rng = np.random.default_rng(3)
+    n = 120
+    et0 = rng.uniform(3, 7, n)
+    kc = np.linspace(0.4, 1.15, n)
+    rain = rng.gamma(0.4, 8.0, n)
+    previous = -1.0
+    for scale in np.arange(1.4, 0.55, -0.05):  # less and less rain
+        need = wb.run_balance(et0, rain * scale, kc, 120.0, 0.55, irrigate=True).irrigation.sum()
+        assert need >= previous - 1e-9
+        previous = need
 
 
 def test_ac_34_gross_need_and_volume():

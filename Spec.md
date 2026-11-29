@@ -1,6 +1,6 @@
 # SPEC.md: HydroSense (Water Scarcity and Agricultural Water Stress Prediction for India)
 
-**Version:** 1.1 (changes in section 24; the original 0.1 text is in Appendix A)
+**Version:** 1.2 (changes in section 24; the original 0.1 text is in Appendix A)
 **Last updated:** 2026-11-29
 **Methodology:** Spec-Driven Development. Every requirement has an ID, and every acceptance criterion (AC) becomes at least one automated test or one recorded measurement.
 
@@ -226,7 +226,7 @@ Commands (one CLI, each step idempotent):
 4. **Soil:** TAW = 1000 × (θFC − θWP) × Zr, with θFC and θWP from SoilGrids water retention (1 km, five layers weighted by thickness down to Zr, sampled to a 0.05° grid; a town point uses the nearest rural cell within about 20 km) or from the FAO-56 texture table (Table 19), and the rooting depth Zr from the crop catalogue. RAW = p × TAW, with p adjusted daily: p = p_table + 0.04 (5 − ETc), limited to 0.1–0.8 (FAO-56 Table 22 footnote). The season starts at field capacity.
 5. **Daily root-zone balance (FAO-56 chapter 8):** depletion Dr(i) = Dr(i−1) − rain(i) − irrigation(i) + ETa(i), kept between 0 and TAW. Water above field capacity becomes deep percolation. Runoff and capillary rise are ignored (assumption). The stress coefficient is Ks = (TAW − Dr) ÷ ((1 − p) × TAW) when Dr > RAW, otherwise 1. ETa = Ks × ETc.
 6. **Rain-fed result:** the deficit ratio R = 1 − ΣETa ÷ ΣETc.
-7. **Irrigation need:** the net irrigation that keeps Dr ≤ RAW. Gross = net ÷ efficiency, with field application efficiencies surface (flood) 0.60, sprinkler 0.75, drip 0.90 (Brouwer, Prins and Heibloem 1989, FAO Training Manual 4, Annex I, Table 8). Volume (m³) = mm × hectares × 10.
+7. **Irrigation need:** the net irrigation that keeps Dr ≤ RAW: the smallest such amount, so a day that would end above RAW is topped up to RAW (D-27). Gross = net ÷ efficiency, with field application efficiencies surface (flood) 0.60, sprinkler 0.75, drip 0.90 (Brouwer, Prins and Heibloem 1989, FAO Training Manual 4, Annex I, Table 8). Volume (m³) = mm × hectares × 10.
 8. **Field stress class:**
 
    | Situation | Class |
@@ -279,7 +279,8 @@ Templated sentences filled from results, for example: *"Predicted pre-monsoon de
 - **Consistency:** less rainfall never gives a shallower predicted depth (monotonic constraint) and never gives a smaller field deficit (physics).
 - **Display:** baseline and scenario side by side, with the differences (m, class change, mm, m³).
 - **Sharing:** the scenario state is stored in URL query parameters, so a link reproduces it.
-- **Precomputed:** baseline (normal), −20% and +20% rainfall for every district. Other values are computed on demand.
+- **Precomputed:** baseline (normal), −20% and +20% rainfall for every district. Other values are computed on demand from the exported model, its next-season feature rows and the training ranges (LightGBM runs in the app; no training online).
+- **Field in a scenario (D-28):** a typical field at the district's representative point, for the current or next occurrence of the chosen season, so a shared link carries no one's coordinates. The baseline is the chosen crop and method, sown on the default date, with normal weather; the scenario's crop, method and sowing shift change only the scenario side. The field's groundwater class on each side uses that side's district class.
 
 ## 9. Evaluation Design (D-07)
 
@@ -353,7 +354,7 @@ Stored as Parquet and queried with DuckDB.
                      └── field planner ──► NASA POWER / SoilGrids (cached; fallback to climatology)
 ```
 
-**Technology stack (D-10):** Python 3.12, pandas, GeoPandas, xarray, `imdlib`, LightGBM, SHAP, `pymannkendall`, DuckDB and Parquet, Streamlit with pydeck or Plotly maps, rasterio and pdfplumber (pipeline only, D-16, D-18), LightGBM with its built-in TreeSHAP, pytest, ruff, GitHub Actions; hosted on Azure App Service (Linux).
+**Technology stack (D-10):** Python 3.12, pandas, GeoPandas, xarray, `imdlib`, LightGBM, SHAP, `pymannkendall`, DuckDB and Parquet, Streamlit with pydeck or Plotly maps, rasterio and pdfplumber (pipeline only, D-16, D-18), LightGBM with its built-in TreeSHAP (also in the app, for on-demand scenarios), pytest, ruff, GitHub Actions; hosted on Azure App Service (Linux).
 
 **Code layout:**
 ```
@@ -478,12 +479,12 @@ tests/         unit, property, pipeline (fixtures), app
 - [x] **AC-46** (FR-09) Water savings shown for a change of irrigation method or crop equal the difference of two water-balance runs.
 
 ### Scenarios
-- [ ] **AC-47** (FR-10) The levers have the ranges and steps in section 8.
-- [ ] **AC-48** (FR-10) District scenario rainfall and temperature outside the training range are clamped, and the app shows the value used.
-- [ ] **AC-49** (FR-10) Baseline and scenario are shown side by side with differences in m, class, mm and m³.
-- [ ] **AC-50** (FR-10) Moving rainfall from −40% to +40% gives a non-increasing predicted depth and a non-increasing field deficit (end-to-end test on a fixture).
-- [ ] **AC-51** (FR-10) A scenario link with query parameters reproduces the same scenario and results.
-- [ ] **AC-52** (FR-10) The same inputs always give the same outputs on every page.
+- [x] **AC-47** (FR-10) The levers have the ranges and steps in section 8.
+- [x] **AC-48** (FR-10) District scenario rainfall and temperature outside the training range are clamped, and the app shows the value used.
+- [x] **AC-49** (FR-10) Baseline and scenario are shown side by side with differences in m, class, mm and m³.
+- [x] **AC-50** (FR-10) Moving rainfall from −40% to +40% gives a non-increasing predicted depth and a non-increasing field deficit (end-to-end test on a fixture).
+- [x] **AC-51** (FR-10) A scenario link with query parameters reproduces the same scenario and results.
+- [x] **AC-52** (FR-10) The same inputs always give the same outputs on every page.
 
 ### Comparisons, insights and dashboard
 - [ ] **AC-53** (FR-11) The compare page shows up to 3 districts on shared axes, season vs the same season last year and vs normal, and crop vs crop for a field.
@@ -518,7 +519,7 @@ tests/         unit, property, pipeline (fixtures), app
 
 ### Privacy, responsible use and quality
 - [ ] **AC-78** (FR-15) Field coordinates are not written to logs or storage (test that inspects the logs after a field request).
-- [ ] **AC-79** (FR-15) The disclaimer is visible on the field planner and scenario pages.
+- [x] **AC-79** (FR-15) The disclaimer is visible on the field planner and scenario pages.
 - [ ] **AC-80** (FR-15) The map shows India's official external boundaries (dated manual check, naming the boundary source).
 - [ ] **AC-81** (FR-15) CI runs lint and the fast test suite with no network on every push; domain-package coverage is at least 80% (*initial*).
 - [ ] **AC-82** (FR-15) The README covers setup, pipeline commands, architecture diagram, decisions, data licences, a model card and a data card.
@@ -617,6 +618,8 @@ Fast tests use small fixture files, so the normal suite needs no downloads and n
 | D-24 | 2026-11-29 | Crop catalogue limited to crops fully covered by FAO-56 Tables 11, 12 and 22 (11 crops), values cited row by row | Fill gaps (chickpea, tur) from memory or other crops | **Default chosen while building, to confirm:** no invented crop parameters |
 | D-25 | 2026-11-29 | Crop eligibility from FAO EcoCrop **absolute** temperature and texture ranges (optimal shown in the reason); USDA textures grouped light (sand, loamy sand, sandy loam), medium (loam, silt loam, silt, sandy clay loam), heavy (clay loam, silty clay loam, sandy clay, silty clay, clay); sorghum uses the plain species record (EcoPortCode 48747) | Optimal ranges (excluded maize, groundnut, soybean on the mostly clay-loam soils of AP and Telangana) | **Default chosen while building, to confirm** |
 | D-26 | 2026-11-29 | Seasons and default sowing from MIRCA2000 (Andhra Pradesh unit 356001): sowing on the 15th of the season's start month; lentil from the generic pulses row | ICAR-CRIDA district contingency plans (5 crops, old districts); IMD bulletins (short-lived) | **Default chosen while building, to confirm:** the only open calendar covering all crops; it predates the 2014 split and lists no rabi groundnut or sunflower |
+| D-27 | 2026-11-29 | Irrigation need = the smallest net irrigation that keeps Dr ≤ RAW (top up to RAW on the day it would be exceeded) | Refill the root zone to field capacity whenever RAW is used up (step 6) | **Default chosen while building, to confirm:** refilling counts water still unused at harvest, so the seasonal need jumped by a whole refill (about 90 mm) between neighbouring rainfall levels and sometimes rose when rain increased (test fixture, maize with flood irrigation: −10% rain → 418 mm, −5% → 430 mm); the top-up need never rises with rain |
+| D-28 | 2026-11-29 | Scenario page compares a typical field at the district's representative point for the current or next season; the district model and the field share the rainfall and temperature levers; crop choices are the crops of that season | The user's own field from the planner | **Default chosen while building, to confirm:** a shareable link (AC-51) would otherwise put field coordinates in the address (spec 14) |
 
 ## 22. Open Questions
 
@@ -660,6 +663,7 @@ Fast tests use small fixture files, so the normal suite needs no downloads and n
 | 0.9 | 2026-11-29 | Step 5: one model per season with monotonic rainfall and error-quantile ranges (D-21, to confirm); stress class from the predicted change (D-22, user); data gap 2019–2021 and telemetry switch noted; split excludes incomplete years; AC-15 to AC-22 ticked. |
 | 1.0 | 2026-11-29 | Step 6: FAO-56 field water balance with cited crop and soil tables, NASA POWER weather with cache and district-climatology fallback (D-23), soil grid with town fallback, Field planner page; crop catalogue limited to FAO-56-covered crops (D-24); AC-26 to AC-40 ticked. |
 | 1.1 | 2026-11-29 | Step 7: crop suitability from FAO EcoCrop and MIRCA2000 (D-25, D-26, to confirm), suggestions ranked by irrigation need with badges, one-year plan, conservation rules in TOML with cited sources and replayed examples, savings from two balance runs; irrigation efficiencies cited (FAO Training Manual 4); AC-41 to AC-46 ticked. |
+| 1.2 | 2026-11-29 | Step 8: Scenarios page with levers, clamping to each district-season's training range with the value used shown, baseline and scenario side by side for the district and a typical field, shareable links, determinism; irrigation need tops up to RAW (D-27, to confirm); scenario field at the district centre (D-28, to confirm); LightGBM in the app runtime; AC-47 to AC-52 and AC-79 ticked. |
 
 ## Appendix A: Original 0.1 Text (kept verbatim)
 

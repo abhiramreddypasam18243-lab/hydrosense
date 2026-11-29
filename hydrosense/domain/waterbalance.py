@@ -87,8 +87,10 @@ def run_balance(
     p_table: float,
     irrigate: bool = False,
 ) -> Balance:
-    """Daily root-zone balance. With ``irrigate``, the root zone is refilled to field capacity
-    whenever the day would otherwise end with depletion above RAW (no stress)."""
+    """Daily root-zone balance. With ``irrigate``, a day that would end with depletion above RAW
+    gets just enough water to end at RAW: the smallest net irrigation that keeps Dr <= RAW
+    (spec 7.2, D-27). Refilling to field capacity instead would count water still unused at
+    harvest, so the seasonal total would jump by a whole refill when rain changed slightly."""
     n = len(et0)
     etc = np.asarray(kc, float) * np.asarray(et0, float)
     rain = np.asarray(rain, float)
@@ -97,7 +99,7 @@ def run_balance(
     for i in range(n):
         p = adjusted_p(p_table, etc[i])
         if irrigate and dr + etc[i] - rain[i] > p * taw_mm:
-            irr[i] = max(0.0, dr + etc[i] - rain[i])
+            irr[i] = dr + etc[i] - rain[i] - p * taw_mm
             k = 1.0
         else:
             k = ks(dr, taw_mm, p)

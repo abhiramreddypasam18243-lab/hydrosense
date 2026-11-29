@@ -58,28 +58,69 @@ def scenario_rows(
     history = changes[~((changes.water_year == wy) & (changes.season == season))]
     table = feat.build_features(levels, pd.concat([history, new]), climate_windows, centroids)
     table = table[(table.water_year == wy) & (table.season == season)].reset_index(drop=True)
+    table["rain_normal_mm"] = rain_normals(table, climate_windows)
     missing = sorted(set(centroids["district_id"]) - set(table["district_id"]))
     return table, missing
 
 
-def apply_scenario(
-    table: pd.DataFrame, climate_windows: pd.DataFrame, change: float
-) -> pd.DataFrame:
+def rain_normals(table: pd.DataFrame, climate_windows: pd.DataFrame) -> np.ndarray:
+    """The 1991-2020 normal rainfall of each row's window (monsoon for November, rabi for May)."""
     window = np.where(table["season"] == "post", "monsoon", "rabi")
     normals = (
         climate_windows[climate_windows["variable"] == "rain"]
         .groupby(["district_id", "window"])["normal"]
         .first()
     )
-    normal = np.array(
+    return np.array(
         [normals.get((d, w), np.nan) for d, w in zip(table["district_id"], window, strict=True)]
     )
+
+
+def apply_scenario(table: pd.DataFrame, rain_change, tmax_c=0.0, tmin_c=None) -> pd.DataFrame:
+    """Window rainfall = normal x (1 + change); temperature anomalies set to the scenario's.
+    Each argument may be one number or one value per row (after clamping)."""
+    tmin_c = tmax_c if tmin_c is None else tmin_c
+    change = np.asarray(rain_change, dtype=float)
     return table.assign(
-        window_rain_mm=normal * (1 + change),
+        window_rain_mm=table["rain_normal_mm"].to_numpy() * (1 + change),
         window_rain_anomaly_pct=100 * change,
-        window_tmax_anomaly_c=0.0,
-        window_tmin_anomaly_c=0.0,
+        window_tmax_anomaly_c=np.asarray(tmax_c, dtype=float),
+        window_tmin_anomaly_c=np.asarray(tmin_c, dtype=float),
     )
+
+
+def base_changes(changes: pd.DataFrame) -> pd.DataFrame:
+    """Each district's paired-well changes in the base period: the reference for the class."""
+    base = changes[changes["water_year"].between(*BASE_PERIOD)]
+    return base[["district_id", "season", "water_year", "paired_change_m"]].reset_index(drop=True)
+
+
+def predict_rows(model: district.QuantileModel, rows: pd.DataFrame, base: pd.DataFrame) -> list:
+    """Quantiles, stress class and key factors for each scenario row."""
+    # D-22: the class compares the predicted seasonal CHANGE with the district's own history of
+    # paired-well changes for that season (network-robust); the depth history mixes old dug
+    # wells with newer, deeper telemetry borewells.
+    pred = district.predict(model, rows)
+    contrib = district.contributions(model, rows)
+    out = []
+    for i, r in rows.iterrows():
+        history = base[(base.district_id == r.district_id) & (base.season == r.season)]
+        stress = classes.classify(float(pred.loc[i, "q50"]), history["paired_change_m"].tolist())
+        out.append(
+            {
+                "district_id": r.district_id,
+                "water_year": r.water_year,
+                "season": r.season,
+                "last_depth_m": r.last_depth_m,
+                "window_rain_mm": r.window_rain_mm,
+                "window_rain_anomaly_pct": r.window_rain_anomaly_pct,
+                **pred.loc[i].to_dict(),
+                "pss_percentile": stress.percentile,
+                "pss_class": stress.label,
+                "top_factors": json.dumps(district.top_factors(contrib.loc[i], r)),
+            }
+        )
+    return out
 
 
 def forecast(
@@ -91,35 +132,12 @@ def forecast(
 ) -> pd.DataFrame:
     table, missing = scenario_rows(levels, changes, climate_windows, centroids)
     wy, season = next_target(levels)
-    # D-22: the class compares the predicted seasonal CHANGE with the district's own history of
-    # paired-well changes for that season (network-robust); the depth history mixes old dug
-    # wells with newer, deeper telemetry borewells.
-    base = changes[changes["water_year"].between(*BASE_PERIOD)]
+    base = base_changes(changes)
     out = []
     for name, change in SCENARIOS.items():
-        rows = apply_scenario(table, climate_windows, change)
-        pred = district.predict(model, rows)
-        contrib = district.contributions(model, rows)
-        for i, r in rows.iterrows():
-            history = base[(base.district_id == r.district_id) & (base.season == r.season)]
-            stress = classes.classify(
-                float(pred.loc[i, "q50"]), history["paired_change_m"].tolist()
-            )
-            out.append(
-                {
-                    "district_id": r.district_id,
-                    "water_year": wy,
-                    "season": season,
-                    "scenario": name,
-                    "last_depth_m": r.last_depth_m,
-                    "window_rain_mm": r.window_rain_mm,
-                    "window_rain_anomaly_pct": r.window_rain_anomaly_pct,
-                    **pred.loc[i].to_dict(),
-                    "pss_percentile": stress.percentile,
-                    "pss_class": stress.label,
-                    "top_factors": json.dumps(district.top_factors(contrib.loc[i], r)),
-                }
-            )
+        for row in predict_rows(model, apply_scenario(table, change), base):
+            head = {"district_id": row["district_id"], "water_year": wy, "season": season}
+            out.append({**head, "scenario": name, **row, **head})
         for d in missing:
             out.append(
                 {

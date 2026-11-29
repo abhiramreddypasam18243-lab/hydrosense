@@ -106,6 +106,22 @@ def load_table(name: str):
     return _read_parquet(str(path), path.stat().st_mtime)
 
 
+@st.cache_resource(show_spinner=False)
+def _read_model(folder: str, mtime: float):
+    from hydrosense.models import district
+
+    return district.load(Path(folder))
+
+
+def load_model():
+    """The exported district model (for on-demand scenarios), or None if it is missing."""
+    folder = artefacts_dir() / "model"
+    registry = folder / "registry.json"
+    if not registry.exists():
+        return None
+    return _read_model(str(folder), registry.stat().st_mtime)
+
+
 def inject_css() -> None:
     st.markdown(
         """

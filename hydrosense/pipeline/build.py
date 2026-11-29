@@ -257,16 +257,21 @@ def export_predictions(processed: Path, artefacts: Path) -> dict:
             "lon": points.x.round(4),
         }
     )
-    out = forecast.forecast(
-        model,
-        pd.read_parquet(processed / "district_season_gw.parquet"),
-        pd.read_parquet(processed / "gw_changes.parquet"),
-        pd.read_parquet(processed / "climate_district_window.parquet"),
-        centroids,
-    )
+    levels = pd.read_parquet(processed / "district_season_gw.parquet")
+    changes = pd.read_parquet(processed / "gw_changes.parquet")
+    windows = pd.read_parquet(processed / "climate_district_window.parquet")
+    out = forecast.forecast(model, levels, changes, windows, centroids)
     entry = _json.loads((processed / "model" / "registry.json").read_text("utf-8"))
     out["model_version"] = entry["version"]
     out.to_parquet(artefacts / "predictions.parquet", index=False)
+    # On-demand scenarios in the app (spec 8): the next-season feature rows before the scenario
+    # is applied, and the base-period changes the stress class is measured against.
+    rows, _ = forecast.scenario_rows(levels, changes, windows, centroids)
+    rows.to_parquet(artefacts / "scenario_rows.parquet", index=False)
+    centroids.to_parquet(artefacts / "district_points.parquet", index=False)  # scenario field
+    forecast.base_changes(changes).to_parquet(
+        artefacts / "scenario_base_changes.parquet", index=False
+    )
     return {}
 
 
