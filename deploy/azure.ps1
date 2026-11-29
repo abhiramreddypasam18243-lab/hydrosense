@@ -151,7 +151,9 @@ Run "app settings" {
 Run "HTTPS only" { az webapp update --name $Name --resource-group $Group --https-only true -o none }
 
 # 5. Upload (Azure installs requirements.txt during the deploy) and wait for this build.
-Run "deploy $zip" { az webapp deploy --name $Name --resource-group $Group --src-path $zip --type zip --track-status false -o none }
+# --async: the synchronous call can end in a Kudu 504 while the build is still running fine,
+# so success is judged only by the live build id below.
+Run "deploy $zip" { az webapp deploy --name $Name --resource-group $Group --src-path $zip --type zip --async true -o none }
 
 $url = "https://$Name.azurewebsites.net"
 function Wait-Live([int]$tries) {

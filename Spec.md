@@ -494,7 +494,7 @@ tests/         unit, property, pipeline (fixtures), app
 - [ ] **AC-63** (FR-12) Every number shows units; every prediction shows its range and the season and year it is for.
 
 ### Deployment
-- [ ] **AC-64** (FR-13) The app is served at a public URL with no login.
+- [x] **AC-64** (FR-13) The app is served at a public URL with no login.
 - [ ] **AC-65** (FR-13) Measured and recorded (*initial*): map page ≤ 10 s cold and ≤ 3 s warm; district page ≤ 2 s; field result ≤ 8 s uncached and ≤ 3 s cached.
 - [ ] **AC-66** (FR-13) Peak memory during the demo journey stays within the budget in section 13 (measured).
 - [ ] **AC-67** (FR-13) Deployed artefacts ≤ 150 MB and GeoJSON ≤ 10 MB.

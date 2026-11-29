@@ -33,3 +33,5 @@
   simplifier then crashes. This happened on the real file and is now handled by keeping only the
   polygon parts (test `test_ac_03_repair_keeps_only_polygon_parts`). Also: the file has the 2022 set
   of AP districts, so the two districts created in December 2025 are missing (open question).
+
+**Deployed** 2026-11-29: https://hydrosense-pgxts.azurewebsites.net (Azure App Service, shared IPL B1 plan, resource group hydrosense-rg). The first zip deploy returned a Kudu 504 although the build succeeded; the script now uploads with `--async` and judges success only by the live build id.
