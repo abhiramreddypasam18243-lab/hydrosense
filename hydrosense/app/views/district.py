@@ -52,12 +52,14 @@ for col, season, title in (
             help=f"{int(r.n_wells)} wells with 10+ years of readings; at least 3 are needed",
         )
         continue
+    # Signed delta: deeper (+) shows a red up-arrow, shallower (-) a green down-arrow;
+    # a non-significant slope is shown in neutral grey.
     direction = "deeper" if r.sen_slope_m_per_yr > 0 else "shallower"
     col.metric(
         title,
         r.label,
-        f"{abs(r.sen_slope_m_per_yr):.2f} m/year {direction}",
-        delta_color="inverse",
+        f"{r.sen_slope_m_per_yr:+.2f} m/year ({direction})",
+        delta_color="off" if r.label == "No significant trend" else "inverse",
         help=(
             f"Regional Kendall test over {int(r.n_wells)} wells with 10+ years of readings "
             f"({int(r.first_year)}–{int(r.last_year)}), p = {r.mk_p:.3f}. Each well is compared "
