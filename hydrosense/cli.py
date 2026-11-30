@@ -247,9 +247,14 @@ def cmd_train(args: argparse.Namespace) -> None:
     processed = Path(args.processed)
     table = pd.read_parquet(processed / "features.parquet")
     years = split.split_years(table)
+    params, source = None, "fixed defaults"
+    frozen_path = Path(args.reports) / "frozen.json"
+    if frozen_path.exists():  # step 10: the production model uses the frozen configuration
+        frozen = json.loads(frozen_path.read_text(encoding="utf-8"))
+        params, source = frozen["params"], f"frozen configuration {frozen['hash'][:12]}"
     train_rows = table[table.water_year.isin(years["train"])]
     val_rows = table[table.water_year.isin(years["val"])].dropna(subset=["target_change_m"])
-    val_model = district.train(train_rows)
+    val_model = district.train(train_rows, params=params)
     pred = district.predict(val_model, val_rows)
     truth = val_rows["target_change_m"].to_numpy()
     persistence = val_rows["change_last_year_m"].to_numpy()
@@ -260,18 +265,98 @@ def cmd_train(args: argparse.Namespace) -> None:
         "val_mae_m": float(np.mean(np.abs(pred["q50"].to_numpy() - truth))),
         "val_mae_persistence_m": float(np.mean(np.abs(persistence[ok] - truth[ok]))),
         "val_coverage_80": float(np.mean((truth >= pred["q10"]) & (truth <= pred["q90"]))),
-        "note": "fixed parameters; test years not used (step 10 evaluates them once)",
+        "params_from": source,
     }
+    results_path = Path(args.reports) / "test_results.json"
+    if results_path.exists():
+        result = json.loads(results_path.read_text(encoding="utf-8"))
+        metrics["test"] = {
+            "frozen_hash": result["frozen_hash"],
+            "years": result["test_years"],
+            "conditional_mae_m": result["scores"]["conditional"]["mae"],
+            "forecast_mae_m": result["scores"]["forecast"]["mae"],
+            "persistence_mae_m": result["scores"]["persistence"]["mae"],
+        }
     from hydrosense.models import scenario
 
     fit_rows = table[~table.water_year.isin(years["test"])] if args.exclude_test else table
-    model = district.train(fit_rows)
+    model = district.train(fit_rows, params=params)
     entry = district.registry_entry(model, table, metrics)
     ranges = scenario.training_ranges(fit_rows)  # scenario clamping (spec 8, AC-48)
     for folder in (processed / "model", Path(args.artefacts) / "model"):
         district.save(model, folder, entry)
         ranges.to_parquet(folder / "training_ranges.parquet", index=False)
     print(json.dumps({k: entry[k] for k in ("version", "rows", "metrics")}, indent=2))
+
+
+def _write_json(path: Path, obj) -> None:
+    import json
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(obj, indent=2, default=str) + "\n", encoding="utf-8")
+
+
+def cmd_evaluate(args: argparse.Namespace) -> None:
+    """Spec 9: ``tune`` (validation years only, then freeze), ``test`` (the single test run),
+    ``field`` (published crop water needs). Results go to reports/ and the app artefacts."""
+    import json
+
+    import pandas as pd
+
+    from hydrosense.models import evaluate, forecast, split
+
+    processed, reports = Path(args.processed), Path(args.reports)
+    frozen_path, results_path = reports / "frozen.json", reports / "test_results.json"
+    table = pd.read_parquet(processed / "features.parquet")
+    years = split.split_years(table)
+    if args.stage == "tune":
+        if results_path.exists():
+            raise SystemExit("The test run has happened; the configuration cannot change now.")
+        dev = table[~table.water_year.isin(years["test"])]  # tuning never sees test years
+        params, results = evaluate.tune(dev, years)
+        _write_json(reports / "tuning.json", {"split": years, "grid": results})
+        frozen = evaluate.freeze(params, years, dev)
+        _write_json(frozen_path, frozen)
+        print(
+            f"frozen {frozen['hash'][:12]}: {json.dumps({k: params[k] for k in evaluate.GRID[0]})}"
+        )
+    elif args.stage == "test":
+        if results_path.exists():
+            raise SystemExit(f"{results_path} exists: the test years are used once (spec 9.1).")
+        if not frozen_path.exists():
+            raise SystemExit("Freeze the configuration first: hydro evaluate tune")
+        frozen = json.loads(frozen_path.read_text(encoding="utf-8"))
+        windows = pd.read_parquet(processed / "climate_district_window.parquet")
+        base = forecast.base_changes(pd.read_parquet(processed / "gw_changes.parquet"))
+        result = evaluate.run_test(table, windows, base, frozen)
+        dev = table[~table.water_year.isin(frozen["split"]["test"])]
+        result["leave_regions_out"] = evaluate.leave_regions_out(
+            dev, frozen["params"], frozen["split"]
+        )
+        _write_json(results_path, result)
+        print(json.dumps(result["hypotheses"], indent=2))
+    elif args.stage == "field":
+        from hydrosense.field import published
+
+        art = Path(args.artefacts)
+        check = published.run(
+            pd.read_parquet(art / "district_points.parquet"),
+            geo=json.loads((art / "districts.geojson").read_text(encoding="utf-8")),
+            soil_grid=pd.read_parquet(art / "soil_grid.parquet"),
+            climatology=pd.read_parquet(art / "power_climatology.parquet"),
+        )
+        _write_json(reports / "field_check.json", check.to_dict("records"))
+        print(check[["crop", "location", "model_etc_mm", "published_mm", "fao_tm3_mm"]])
+    # The app's Evaluation page reads one combined file.
+    combined = {
+        name: json.loads((reports / f"{name}.json").read_text(encoding="utf-8"))
+        for name in ("frozen", "tuning", "test_results", "field_check")
+        if (reports / f"{name}.json").exists()
+    }
+    registry = Path(args.artefacts) / "model" / "registry.json"
+    if registry.exists():
+        combined["model_version"] = json.loads(registry.read_text(encoding="utf-8"))["version"]
+    _write_json(Path(args.artefacts) / "evaluation.json", combined)
 
 
 def cmd_export(args: argparse.Namespace) -> None:
@@ -344,12 +429,20 @@ def main(argv: list[str] | None = None) -> None:
     tr = sub.add_parser("train", help="train the district model and write the registry (AC-18)")
     tr.add_argument("--processed", default=str(config.processed_dir()))
     tr.add_argument("--artefacts", default="artefacts")
+    tr.add_argument("--reports", default="reports/evaluation")
     tr.add_argument(
         "--exclude-test",
         action="store_true",
         help="leave the test years out of the production model too",
     )
     tr.set_defaults(func=cmd_train)
+
+    ev = sub.add_parser("evaluate", help="tune on validation, freeze, test once (spec 9)")
+    ev.add_argument("stage", choices=["tune", "test", "field"])
+    ev.add_argument("--processed", default=str(config.processed_dir()))
+    ev.add_argument("--artefacts", default="artefacts")
+    ev.add_argument("--reports", default="reports/evaluation")
+    ev.set_defaults(func=cmd_evaluate)
 
     ex = sub.add_parser("export", help="processed tables -> app artefacts")
     ex.add_argument("--processed", default=str(config.processed_dir()))

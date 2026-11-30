@@ -1,0 +1,89 @@
+{
+  "params": {
+    "objective": "regression",
+    "learning_rate": 0.03,
+    "num_leaves": 7,
+    "min_data_in_leaf": 40,
+    "feature_fraction": 0.9,
+    "lambda_l2": 1.0,
+    "num_boost_round": 300,
+    "seed": 42,
+    "deterministic": true,
+    "force_row_wise": true,
+    "num_threads": 1,
+    "verbose": -1
+  },
+  "features": [
+    "last_depth_m",
+    "depth_same_season_last_year_m",
+    "change_last_year_m",
+    "offseason_depth_m",
+    "prev_window_rain_anomaly_pct",
+    "longterm_mean_depth_m",
+    "lat",
+    "lon",
+    "window_rain_mm",
+    "window_rain_anomaly_pct",
+    "window_tmax_anomaly_c",
+    "window_tmin_anomaly_c"
+  ],
+  "monotone": {
+    "window_rain_mm": -1,
+    "window_rain_anomaly_pct": -1,
+    "window_tmax_anomaly_c": 1,
+    "window_tmin_anomaly_c": 1
+  },
+  "quantiles": [
+    0.1,
+    0.5,
+    0.9
+  ],
+  "split": {
+    "train": [
+      1994,
+      1995,
+      1996,
+      1997,
+      1998,
+      1999,
+      2000,
+      2001,
+      2002,
+      2003,
+      2004,
+      2005,
+      2006,
+      2007,
+      2008,
+      2009,
+      2010,
+      2011,
+      2012,
+      2013,
+      2014,
+      2015,
+      2016
+    ],
+    "val": [
+      2017,
+      2018
+    ],
+    "test": [
+      2022,
+      2023,
+      2024
+    ]
+  },
+  "dev_data_hash": "a964e4736e723ca464718aebe9abc67735b1630878cd5af1a78a586e670ad5a3",
+  "bootstrap": {
+    "n": 1000,
+    "seed": 42,
+    "unit": "district"
+  },
+  "hypotheses": {
+    "H1": "Conditional mode: skill = 1 - MAE(model) / MAE(persistence) >= 0.10. Supported if the point estimate is >= 0.10; conclusive if the lower end of its 95% interval is >= 0.10.",
+    "H2": "Forecast mode: MAE(model) < MAE(climatology). Supported if the point estimate of MAE(climatology) - MAE(model) is > 0; conclusive if the lower end of its 95% interval is > 0."
+  },
+  "hash": "d6299b5e3ec22fce87bca4cdecb54442c3db6851a7d4fcf39d3d142d42ee1751",
+  "frozen_at": "2026-11-30T01:27:31+00:00"
+}

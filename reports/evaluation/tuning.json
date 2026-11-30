@@ -1,0 +1,166 @@
+{
+  "split": {
+    "train": [
+      1994,
+      1995,
+      1996,
+      1997,
+      1998,
+      1999,
+      2000,
+      2001,
+      2002,
+      2003,
+      2004,
+      2005,
+      2006,
+      2007,
+      2008,
+      2009,
+      2010,
+      2011,
+      2012,
+      2013,
+      2014,
+      2015,
+      2016
+    ],
+    "val": [
+      2017,
+      2018
+    ],
+    "test": [
+      2022,
+      2023,
+      2024
+    ]
+  },
+  "grid": [
+    {
+      "num_leaves": 7,
+      "min_data_in_leaf": 10,
+      "learning_rate": 0.03,
+      "val_mae": 0.7324146375776747,
+      "val_coverage": 0.8008474576271186
+    },
+    {
+      "num_leaves": 7,
+      "min_data_in_leaf": 10,
+      "learning_rate": 0.05,
+      "val_mae": 0.739809816447663,
+      "val_coverage": 0.809322033898305
+    },
+    {
+      "num_leaves": 7,
+      "min_data_in_leaf": 20,
+      "learning_rate": 0.03,
+      "val_mae": 0.7229393805956164,
+      "val_coverage": 0.8177966101694916
+    },
+    {
+      "num_leaves": 7,
+      "min_data_in_leaf": 20,
+      "learning_rate": 0.05,
+      "val_mae": 0.7290721649892741,
+      "val_coverage": 0.826271186440678
+    },
+    {
+      "num_leaves": 7,
+      "min_data_in_leaf": 40,
+      "learning_rate": 0.03,
+      "val_mae": 0.7174769227742597,
+      "val_coverage": 0.8220338983050848
+    },
+    {
+      "num_leaves": 7,
+      "min_data_in_leaf": 40,
+      "learning_rate": 0.05,
+      "val_mae": 0.730326012926911,
+      "val_coverage": 0.8220338983050848
+    },
+    {
+      "num_leaves": 15,
+      "min_data_in_leaf": 10,
+      "learning_rate": 0.03,
+      "val_mae": 0.7407707630217734,
+      "val_coverage": 0.8177966101694916
+    },
+    {
+      "num_leaves": 15,
+      "min_data_in_leaf": 10,
+      "learning_rate": 0.05,
+      "val_mae": 0.7789481788477004,
+      "val_coverage": 0.8177966101694916
+    },
+    {
+      "num_leaves": 15,
+      "min_data_in_leaf": 20,
+      "learning_rate": 0.03,
+      "val_mae": 0.7269484351632745,
+      "val_coverage": 0.826271186440678
+    },
+    {
+      "num_leaves": 15,
+      "min_data_in_leaf": 20,
+      "learning_rate": 0.05,
+      "val_mae": 0.7494190808155758,
+      "val_coverage": 0.8220338983050848
+    },
+    {
+      "num_leaves": 15,
+      "min_data_in_leaf": 40,
+      "learning_rate": 0.03,
+      "val_mae": 0.7229297405055776,
+      "val_coverage": 0.8389830508474576
+    },
+    {
+      "num_leaves": 15,
+      "min_data_in_leaf": 40,
+      "learning_rate": 0.05,
+      "val_mae": 0.7492712715264369,
+      "val_coverage": 0.8347457627118644
+    },
+    {
+      "num_leaves": 31,
+      "min_data_in_leaf": 10,
+      "learning_rate": 0.03,
+      "val_mae": 0.7742868150732822,
+      "val_coverage": 0.8177966101694916
+    },
+    {
+      "num_leaves": 31,
+      "min_data_in_leaf": 10,
+      "learning_rate": 0.05,
+      "val_mae": 0.8028725381217523,
+      "val_coverage": 0.8177966101694916
+    },
+    {
+      "num_leaves": 31,
+      "min_data_in_leaf": 20,
+      "learning_rate": 0.03,
+      "val_mae": 0.7393740158511565,
+      "val_coverage": 0.8305084745762712
+    },
+    {
+      "num_leaves": 31,
+      "min_data_in_leaf": 20,
+      "learning_rate": 0.05,
+      "val_mae": 0.765551310526916,
+      "val_coverage": 0.826271186440678
+    },
+    {
+      "num_leaves": 31,
+      "min_data_in_leaf": 40,
+      "learning_rate": 0.03,
+      "val_mae": 0.7319262345888701,
+      "val_coverage": 0.8389830508474576
+    },
+    {
+      "num_leaves": 31,
+      "min_data_in_leaf": 40,
+      "learning_rate": 0.05,
+      "val_mae": 0.7582967943898448,
+      "val_coverage": 0.8432203389830508
+    }
+  ]
+}
