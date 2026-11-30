@@ -68,6 +68,18 @@ def test_ac_16_less_rain_never_gives_shallower_water(model):
         previous = q50
 
 
+def test_warmer_season_never_gives_shallower_water(model):
+    """D-29: a warmer window (more evaporation and pumping) can never predict shallower water."""
+    rows = synthetic_table(200, seed=11)
+    previous = None
+    for t in np.linspace(-1.5, 2.5, 17):
+        scen = rows.assign(window_tmax_anomaly_c=t, window_tmin_anomaly_c=t)
+        q50 = m.predict(model, scen)["level_q50"].to_numpy()
+        if previous is not None:
+            assert (q50 >= previous - 1e-9).all()  # warmer: never shallower
+        previous = q50
+
+
 def test_ac_17_training_is_deterministic():
     table = synthetic_table()
     a, b = m.train(table), m.train(table)
@@ -83,10 +95,18 @@ def test_ac_18_registry_entry(model, tmp_path):
         assert key in entry
     assert entry["features"] == m.MODEL_FEATURES
     assert entry["data_hash"] == m.registry_entry(model, table, {})["data_hash"]
+    assert entry["version"] == m.registry_entry(model, table, {})["version"]
     m.save(model, tmp_path / "model", entry)
     loaded = m.load(tmp_path / "model")
     X = synthetic_table(50, seed=4)
     assert np.allclose(m.predict(loaded, X).to_numpy(), m.predict(model, X).to_numpy())
+
+
+def test_version_changes_with_the_monotone_constraints(model, monkeypatch):
+    table = synthetic_table()
+    before = m.registry_entry(model, table, {})["version"]
+    monkeypatch.setattr(m, "MONOTONE", {"window_rain_mm": -1})
+    assert m.registry_entry(model, table, {})["version"] != before
 
 
 def test_ac_21_contributions_add_up_and_top_three_are_labelled(model):

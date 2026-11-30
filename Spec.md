@@ -205,7 +205,7 @@ Commands (one CLI, each step idempotent):
   - (not in v1, D-19) official category and SoE: a consistent history for the current districts exists only from 2022
   - district centroid latitude and longitude, target season flag
 - **Model (D-21):** one LightGBM model per target season (May, November), squared-error loss, so each has its own baseline. LightGBM forbids monotonic constraints with its quantile objective, so the 0.1, 0.5 and 0.9 quantiles are the central estimate plus the empirical quantiles of its out-of-fold errors (folds of whole water years), per season. The three bands are parallel shifts, so they never cross and all stay monotonic in rainfall.
-- **Monotonic constraint (D-08):** more window rainfall can never give a deeper predicted water level (constraint −1 on the rainfall features).
+- **Monotonic constraints (D-08, D-29):** more window rainfall can never give a deeper predicted water level (constraint −1 on the rainfall features), and a warmer window can never give a shallower one (constraint +1 on the Tmax and Tmin anomalies).
 - **Stress class (PSS, D-11 updated by D-22):** the percentile of the predicted median seasonal **change** within the district's own paired-well changes for the same season in the base period (a bigger May decline or a weaker November recharge than usual is stress). Depths are not compared, because the network moved from shallow dug wells to deeper telemetry borewells:
 
   | Percentile | Class |
@@ -276,7 +276,7 @@ Templated sentences filled from results, for example: *"Predicted pre-monsoon de
 | Sowing date | ±30 days from the default | Field balance |
 
 - **Clamping:** for the district model, the scenario rainfall and temperature are clamped to the range seen for that district and season in training. When a value is clamped, the app says so and shows the value used. Tree models cannot extrapolate: beyond the training range their output goes flat, which would look like "no effect".
-- **Consistency:** less rainfall never gives a shallower predicted depth (monotonic constraint) and never gives a smaller field deficit (physics).
+- **Consistency:** less rainfall never gives a shallower predicted depth (monotonic constraint) and never gives a smaller field deficit (physics); a warmer season never gives a shallower predicted depth (D-29).
 - **Display:** baseline and scenario side by side, with the differences (m, class change, mm, m³).
 - **Sharing:** the scenario state is stored in URL query parameters, so a link reproduces it.
 - **Precomputed:** baseline (normal), −20% and +20% rainfall for every district. Other values are computed on demand from the exported model, its next-season feature rows and the training ranges (LightGBM runs in the app; no training online).
@@ -620,6 +620,7 @@ Fast tests use small fixture files, so the normal suite needs no downloads and n
 | D-26 | 2026-11-29 | Seasons and default sowing from MIRCA2000 (Andhra Pradesh unit 356001): sowing on the 15th of the season's start month; lentil from the generic pulses row | ICAR-CRIDA district contingency plans (5 crops, old districts); IMD bulletins (short-lived) | **Default chosen while building, to confirm:** the only open calendar covering all crops; it predates the 2014 split and lists no rabi groundnut or sunflower |
 | D-27 | 2026-11-29 | Irrigation need = the smallest net irrigation that keeps Dr ≤ RAW (top up to RAW on the day it would be exceeded) | Refill the root zone to field capacity whenever RAW is used up (step 6) | **Default chosen while building, to confirm:** refilling counts water still unused at harvest, so the seasonal need jumped by a whole refill (about 90 mm) between neighbouring rainfall levels and sometimes rose when rain increased (test fixture, maize with flood irrigation: −10% rain → 418 mm, −5% → 430 mm); the top-up need never rises with rain |
 | D-28 | 2026-11-29 | Scenario page compares a typical field at the district's representative point for the current or next season; the district model and the field share the rainfall and temperature levers; crop choices are the crops of that season | The user's own field from the planner | **Default chosen while building, to confirm:** a shareable link (AC-51) would otherwise put field coordinates in the address (spec 14) |
+| D-29 | 2026-11-30 | Monotonic constraint +1 on the window Tmax and Tmin anomalies: a warmer season can never predict shallower water | Leave temperature unconstrained; drop the temperature lever | Chosen by the user: unconstrained, +1 °C gave shallower water in 35 of 44 districts (median −0.16 m), against the physics (more evaporation and pumping). With the constraint, +1 °C gives deeper water in all 44 (median +0.10 m); validation MAE 0.749 m (0.747 m before), 80% coverage 0.82 (0.81); decided before the test years were used |
 
 ## 22. Open Questions
 

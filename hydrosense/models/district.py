@@ -31,7 +31,12 @@ from hydrosense.pipeline.features import FEATURES
 SEASONS = ("pre", "post")
 MODEL_FEATURES = [f for f in FEATURES if f != "season_is_post"]  # constant within a season
 QUANTILES = (0.1, 0.5, 0.9)
-MONOTONE = {"window_rain_mm": -1, "window_rain_anomaly_pct": -1}  # D-08
+MONOTONE = {
+    "window_rain_mm": -1,  # D-08: more rain, never deeper
+    "window_rain_anomaly_pct": -1,
+    "window_tmax_anomaly_c": 1,  # D-29: warmer, never shallower
+    "window_tmin_anomaly_c": 1,
+}
 N_FOLDS = 5
 PARAMS = {  # fixed defaults; tuned on validation years only in step 10
     "objective": "regression",
@@ -195,7 +200,8 @@ def data_hash(table: pd.DataFrame, features: list[str] = MODEL_FEATURES) -> str:
 def registry_entry(model: QuantileModel, table: pd.DataFrame, metrics: dict) -> dict:
     dhash = data_hash(table, model.features)
     blob = json.dumps(
-        {"params": model.params, "features": model.features, "data": dhash}, sort_keys=True
+        {"params": model.params, "features": model.features, "monotone": MONOTONE, "data": dhash},
+        sort_keys=True,
     ).encode()
     return {
         "version": hashlib.sha256(blob).hexdigest()[:12],

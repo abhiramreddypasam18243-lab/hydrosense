@@ -1,6 +1,6 @@
 {
-  "version": "8d486375162c",
-  "trained_at": "2026-11-29T09:57:41+00:00",
+  "version": "d83c73d420d4",
+  "trained_at": "2026-11-30T00:54:12+00:00",
   "data_hash": "01a933e74792fa5e541a92709a2be6a686655983de05848b6dc17a0b04b363e8",
   "rows": 3173,
   "features": [
@@ -33,18 +33,20 @@
   },
   "monotone": {
     "window_rain_mm": -1,
-    "window_rain_anomaly_pct": -1
+    "window_rain_anomaly_pct": -1,
+    "window_tmax_anomaly_c": 1,
+    "window_tmin_anomaly_c": 1
   },
   "residual_quantiles": {
     "pre": {
-      "0.1": -1.161882675676014,
-      "0.5": -0.030693711806016266,
-      "0.9": 1.220692347771505
+      "0.1": -1.1826323974173505,
+      "0.5": -0.07002024144738406,
+      "0.9": 1.18509659311506
     },
     "post": {
-      "0.1": -1.5097362935488947,
-      "0.5": 0.04709121529143667,
-      "0.9": 1.4916244195068975
+      "0.1": -1.4522705920115293,
+      "0.5": 0.08657004129561985,
+      "0.9": 1.5434994453934685
     }
   },
   "metrics": {
@@ -85,9 +87,9 @@
       ]
     },
     "val_rows": 236,
-    "val_mae_m": 0.7465545961818313,
+    "val_mae_m": 0.7494190808155758,
     "val_mae_persistence_m": 1.586345338983051,
-    "val_coverage_80": 0.8050847457627118,
+    "val_coverage_80": 0.8220338983050848,
     "note": "fixed parameters; test years not used (step 10 evaluates them once)"
   }
 }
