@@ -3,7 +3,6 @@
 import json
 
 import pandas as pd
-import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
@@ -141,18 +140,51 @@ else:
     df["value"] = df["state"]
     color_map = common.PALETTE
 
-fig = px.choropleth(
-    df,
-    geojson=geo,
-    locations="district_id",
-    featureidkey="properties.district_id",
-    color="value",
-    color_discrete_map=color_map,
-    category_orders={"value": [o for o in order if o in set(df["value"])]} if order else None,
-    hover_name="name",
-    hover_data=hover,
-    labels={"value": value_label, "state": "State"},
+# One choropleth trace carries the GeoJSON once (one trace per class would send a copy of the
+# 0.7 MB GeoJSON per class): classes become codes 0..n-1 on a stepped colour scale, and empty
+# marker traces make the labelled legend.
+present = set(df["value"])
+cats = [o for o in order if o in present] or sorted(present)
+code = {c: i for i, c in enumerate(cats)}
+n = len(cats)
+scale = []
+for i, c in enumerate(cats):
+    scale += [[i / n, color_map[c]], [(i + 1) / n, color_map[c]]]
+extra = [k for k, show in hover.items() if show and k != "state"]
+custom = df[["name", "state", "value", *extra]].astype(str)
+template = (
+    "<b>%{customdata[0]}</b><br>State: %{customdata[1]}<br>"
+    + f"{value_label}: %{{customdata[2]}}"
+    + "".join(f"<br>{k}: %{{customdata[{3 + i}]}}" for i, k in enumerate(extra))
+    + "<extra></extra>"
 )
+fig = go.Figure(
+    go.Choropleth(
+        geojson=geo,
+        locations=df["district_id"],
+        featureidkey="properties.district_id",
+        z=df["value"].map(code),
+        zmin=-0.5,
+        zmax=n - 0.5,
+        colorscale=scale,
+        showscale=False,
+        customdata=custom.to_numpy(),
+        hovertemplate=template,
+        name=value_label,
+        showlegend=False,
+    )
+)
+for c in cats:
+    fig.add_trace(
+        go.Scattergeo(
+            lon=[None],
+            lat=[None],
+            mode="markers",
+            marker=dict(size=12, color=color_map[c], symbol="square"),
+            name=c,
+            showlegend=True,
+        )
+    )
 # "Insufficient data" is grey AND hatched (AC-55): Plotly has no fill patterns, so diagonal
 # lines exported by the pipeline are drawn over those districts.
 hatch = common.load_json("district_hatch.json") or {}

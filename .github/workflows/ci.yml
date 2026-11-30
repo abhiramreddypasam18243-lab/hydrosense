@@ -24,3 +24,5 @@ jobs:
         run: ruff check .
       - name: Tests (fast, no network)
         run: pytest -q --cov --cov-report=term-missing
+      - name: Domain coverage at least 80% (AC-81)
+        run: coverage report --include="hydrosense/domain/*" --fail-under=80

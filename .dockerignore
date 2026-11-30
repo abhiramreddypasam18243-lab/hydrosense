@@ -1,0 +1,17 @@
+.git
+.claude
+.github
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+.coverage
+tests
+docs
+reports
+deploy
+static
+data/raw
+data/processed
+*.zip

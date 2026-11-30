@@ -17,14 +17,23 @@ def _figure(at, index=0):
     return json.loads(at.get("plotly_chart")[index].proto.spec)
 
 
+def _hatch(fig):
+    return [t for t in fig["data"] if t["type"] == "scattergeo" and t.get("mode") == "lines"]
+
+
+def _legend(fig):
+    return [t for t in fig["data"] if t["type"] == "scattergeo" and t.get("showlegend")]
+
+
 def test_ac_55_every_district_has_a_class_and_a_labelled_legend(artefacts):  # noqa: F811
     at = AppTest.from_file(MAP, default_timeout=60).run()
     fig = _figure(at)
     choropleths = [t for t in fig["data"] if t["type"] == "choropleth"]
-    shown = {loc for t in choropleths for loc in t["locations"]}
-    assert shown == {"TG-hyderabad"}  # every district in the boundary file
-    assert all(t["name"] for t in choropleths)  # legend entries are class names
-    assert {t["name"] for t in choropleths} <= set(common.PSS_COLORS)
+    assert len(choropleths) == 1  # the GeoJSON is sent once
+    assert set(choropleths[0]["locations"]) == {"TG-hyderabad"}  # every district in the file
+    legend = _legend(fig)
+    assert [t["name"] for t in legend] == ["Normal"]  # the fixture's only class, labelled
+    assert legend[0]["marker"]["color"] == common.PSS_COLORS["Normal"]
 
 
 def test_ac_55_insufficient_data_is_grey_and_hatched(artefacts):  # noqa: F811
@@ -34,11 +43,9 @@ def test_ac_55_insufficient_data_is_grey_and_hatched(artefacts):  # noqa: F811
     at = AppTest.from_file(MAP, default_timeout=60).run()
     at.radio[0].set_value("Groundwater trend (May)").run()  # fixture: Hyderabad May trend exists
     assert not at.exception, at.exception[0].message
-    fig = _figure(at)
-    assert not any(t["type"] == "scattergeo" for t in fig["data"])
+    assert not _hatch(_figure(at))  # Hyderabad has a trend: no hatch
     at.radio[0].set_value("Last monsoon rainfall").run()
-    fig = _figure(at)
-    assert not any(t["type"] == "scattergeo" for t in fig["data"])
+    assert not _hatch(_figure(at))
     at.radio[0].set_value("Official: critical + over-exploited mandals").run()
     assert not at.exception
     import pandas as pd
@@ -50,10 +57,10 @@ def test_ac_55_insufficient_data_is_grey_and_hatched(artefacts):  # noqa: F811
     assert not at.exception
     fig = _figure(at)
     choropleth = next(t for t in fig["data"] if t["type"] == "choropleth")
-    assert choropleth["name"] == "Insufficient history"
     grey = common.TREND_COLORS["Insufficient history"]
-    assert {c for _, c in choropleth["colorscale"]} == {grey}
-    hatch = [t for t in fig["data"] if t["type"] == "scattergeo"]
+    assert {c for _, c in choropleth["colorscale"]} == {grey}  # the only class: grey
+    assert [t["name"] for t in _legend(fig)] == ["Insufficient history"]
+    hatch = _hatch(fig)
     assert hatch and hatch[0]["lon"][:2] == [78.41, 78.4]
     assert "hatched" in " ".join(c.value for c in at.caption)
 

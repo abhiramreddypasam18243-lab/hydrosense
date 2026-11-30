@@ -4,6 +4,10 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 WORKDIR /app
 
+# LightGBM (on-demand scenarios) needs the OpenMP runtime, which the slim image lacks.
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 
@@ -12,8 +16,9 @@ COPY .streamlit ./.streamlit
 COPY hydrosense ./hydrosense
 COPY config ./config
 COPY artefacts ./artefacts
-COPY static ./static
 COPY data/manifest.json ./data/manifest.json
+# static/ holds the deploy's build.json, which is not in git; locally the app shows "dev".
+RUN mkdir -p static
 
 RUN useradd --create-home --uid 10001 app && chown -R app /app
 USER app
