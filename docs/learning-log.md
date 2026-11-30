@@ -353,3 +353,36 @@
 - The forecast (normal rain) beat the conditional mode (observed rain) on these years. That is
   a finding about these three years, not proof that rainfall does not matter; with only 200
   test rows and 57 districts, the intervals overlap.
+
+## Step 11: hardening, measurements, documentation
+
+**What was built**
+- Privacy test: a field request with distinctive coordinates runs the real weather client (only
+  the network is faked); every logger at DEBUG, the console, files and the page address are
+  searched for the coordinates.
+- Docker: the image now installs `libgomp1` (LightGBM needs it; the Scenarios page crashed in
+  the container without it) and no longer copies the git-ignored `static/` folder.
+- Tests for the size budget, the Dockerfile, the README sections and the map basemap; CI fails
+  if domain coverage drops below 80% (it is 99%).
+- The map sends its GeoJSON once and draws a lighter copy; README with architecture diagram,
+  decisions, licences, model card and data card.
+- Performance and memory measured on the live app.
+
+**Why it is designed this way**
+- *Search for the value, not for a log call.* A test that only checks "we never call
+  logging" misses a library that logs a URL. Searching all output for 17.0537 catches any path.
+  The weather service itself only receives 17.1, 78.1 (about 11 km), so the precise field
+  never leaves the browser session.
+- *One trace, one GeoJSON.* Plotly Express made one trace per class, each with its own copy
+  of the 0.65 MB boundary file, so the map sent 2.4 MB every time. One trace with class codes
+  (0, 1, 2, …) on a stepped colour scale sends it once (0.6 MB). For drawing, a 0.01° copy
+  (about 1 km, under one pixel at this zoom) cut the vertices from 32,092 to 8,145; looking up
+  which district a field is in still uses the full file.
+- *Measure the floor first.* A text-only page takes 2.9 s warm on the live host, so a 3 s
+  budget for a page with a map cannot be met by tuning the map alone. That is why AC-65 is
+  recorded but left open for you to decide.
+
+**One thing that could go wrong**
+- The Docker check found a bug that every test missed, because the tests run on a machine
+  where the OpenMP library already exists. Running the real image is the only way to catch
+  "works on my machine" problems.

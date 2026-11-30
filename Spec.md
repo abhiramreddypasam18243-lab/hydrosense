@@ -1,6 +1,6 @@
 # SPEC.md: HydroSense (Water Scarcity and Agricultural Water Stress Prediction for India)
 
-**Version:** 1.4 (changes in section 24; the original 0.1 text is in Appendix A)
+**Version:** 1.5 (changes in section 24; the original 0.1 text is in Appendix A)
 **Last updated:** 2026-11-30
 **Methodology:** Spec-Driven Development. Every requirement has an ID, and every acceptance criterion (AC) becomes at least one automated test or one recorded measurement.
 
@@ -504,10 +504,10 @@ tests/         unit, property, pipeline (fixtures), app
 
 ### Deployment
 - [x] **AC-64** (FR-13) The app is served at a public URL with no login.
-- [ ] **AC-65** (FR-13) Measured and recorded (*initial*): map page ≤ 10 s cold and ≤ 3 s warm; district page ≤ 2 s; field result ≤ 8 s uncached and ≤ 3 s cached.
-- [ ] **AC-66** (FR-13) Peak memory during the demo journey stays within the budget in section 13 (measured).
-- [ ] **AC-67** (FR-13) Deployed artefacts ≤ 150 MB and GeoJSON ≤ 10 MB.
-- [ ] **AC-68** (FR-13) The Dockerfile runs the same app locally at `http://localhost:8501`.
+- [ ] **AC-65** (FR-13) Measured and recorded (*initial*): map page ≤ 10 s cold and ≤ 3 s warm; district page ≤ 2 s; field result ≤ 8 s uncached and ≤ 3 s cached. *Measured 2026-11-30 on the live app (build after commit 4f53929, Edge on the development machine; host in India South Central): map 16.1 s on the first load after a deploy, 8.8–8.9 s for a new browser, 4.0–4.2 s warm; district 2.0–2.9 s; field result 1.5–3.5 s uncached, 0.4 s cached. A text-only page (About) takes 2.9 s warm, so Streamlit's start-up alone nearly fills the 3 s map budget. Field budgets met; map and district budgets not met. Already done: the map sends its GeoJSON once (2.4 → 0.6 MB) and draws a 0.01° display copy (32,092 → 8,145 vertices). Budget change awaits the owner (section 22).*
+- [x] **AC-66** (FR-13) Peak memory during the demo journey stays within the budget in section 13 (measured). *2026-11-30: Azure MemoryWorkingSet maximum 310 MB during three live journeys (map, district, scenarios, field planner with suggestions); locally the Streamlit process peaked at 252–277 MB.*
+- [x] **AC-67** (FR-13) Deployed artefacts ≤ 150 MB and GeoJSON ≤ 10 MB. *About 3 MB and 0.7 MB (automated test).*
+- [x] **AC-68** (FR-13) The Dockerfile runs the same app locally at `http://localhost:8501`. *Checked 2026-11-30 with Docker 29.1.3 (WSL): image 1.1 GB, health 200, Map and Scenarios pages render; the container serves on 8501 and was mapped to host port 8502 because another local container held 8501. Found and fixed: `libgomp1` missing for LightGBM, `COPY static` failing on a fresh clone.*
 - [x] **AC-69** (FR-13) No secrets in the repository; the app runs with no API keys.
 
 ### Evaluation
@@ -521,11 +521,11 @@ tests/         unit, property, pipeline (fixtures), app
 - [x] **AC-77** (FR-14) The field-model comparison with published crop water needs for at least 3 crop–region pairs is reported with citations.
 
 ### Privacy, responsible use and quality
-- [ ] **AC-78** (FR-15) Field coordinates are not written to logs or storage (test that inspects the logs after a field request).
+- [x] **AC-78** (FR-15) Field coordinates are not written to logs or storage (test that inspects the logs after a field request). *The test runs the real weather client with a fake network, captures every logger at DEBUG, stdout and stderr, files and the page address; the weather service receives the location rounded to 0.1°.*
 - [x] **AC-79** (FR-15) The disclaimer is visible on the field planner and scenario pages.
-- [ ] **AC-80** (FR-15) The map shows India's official external boundaries (dated manual check, naming the boundary source).
-- [ ] **AC-81** (FR-15) CI runs lint and the fast test suite with no network on every push; domain-package coverage is at least 80% (*initial*).
-- [ ] **AC-82** (FR-15) The README covers setup, pipeline commands, architecture diagram, decisions, data licences, a model card and a data card.
+- [x] **AC-80** (FR-15) The map shows India's official external boundaries (dated manual check, naming the boundary source). *Checked 2026-11-30: the maps draw only the LGD district file (Local Government Directory, Ministry of Panchayati Raj); Plotly's basemap with Natural Earth country lines is switched off (automated test); the pilot states have no international land border. An official all-India outline is needed only when more states are shown (section 22).*
+- [x] **AC-81** (FR-15) CI runs lint and the fast test suite with no network on every push; domain-package coverage is at least 80% (*initial*). *Domain coverage 99%, enforced by `coverage report --include=hydrosense/domain/* --fail-under=80` in CI.*
+- [x] **AC-82** (FR-15) The README covers setup, pipeline commands, architecture diagram, decisions, data licences, a model card and a data card.
 
 ## 17. Traceability to the Design Decisions
 
@@ -644,6 +644,7 @@ Fast tests use small fixture files, so the normal suite needs no downloads and n
 - [ ] English only for v1?
 - [ ] Main demo persona for the viva: planner or farmer?
 - [ ] Which items from the scope-cut list (section 20) do you accept in advance, given the deadline?
+- [ ] AC-65 budgets: the live map takes 4.0–4.2 s warm and 16 s on the first load after a deploy, the district page 2.0–2.9 s, while a text-only page already takes 2.9 s. Revise the *initial* budgets (for example map ≤ 20 s cold and ≤ 5 s warm, district ≤ 3 s), or invest in a faster host or front end?
 
 ## 23. Definition of Done
 
@@ -672,6 +673,7 @@ Fast tests use small fixture files, so the normal suite needs no downloads and n
 | 1.2 | 2026-11-29 | Step 8: Scenarios page with levers, clamping to each district-season's training range with the value used shown, baseline and scenario side by side for the district and a typical field, shareable links, determinism; irrigation need tops up to RAW (D-27, to confirm); scenario field at the district centre (D-28, to confirm); LightGBM in the app runtime; AC-47 to AC-52 and AC-79 ticked. |
 | 1.3 | 2026-11-30 | D-29 temperature constraint (user). Step 9: Compare page (3 districts on shared axes, next season vs last year and normal, rainfall vs last year and normal, crop vs crop), templated insights, map search, hatch for insufficient data, labelled tooltips, field planner map click (D-30, to confirm) and full breakdown chart, About page with sources, licences, references, limitations and snapshot date, colour checks (CVD simulation and WCAG), 375 px check; AC-53 to AC-58 and AC-60 to AC-63 ticked (AC-59 waits for the evaluation). |
 | 1.4 | 2026-11-30 | Step 10: metrics module, tuning on validation years, frozen configuration d6299b5e3ec2 committed before the single test run, persistence and climatology on the same rows, district bootstrap, coverage, class F1, leave-regions-out, H1 and H2 both supported (D-31 decision rules), field check against cited crop water needs (`config/published_crop_water.csv`), Evaluation page, `docs/evaluation.md`; production model retrained with the frozen parameters; AC-59 and AC-70 to AC-77 ticked. |
+| 1.5 | 2026-11-30 | Step 11: privacy log test, Docker image fixed and run, size, README and basemap tests, domain coverage gate in CI, README with architecture, decisions, licences, model card and data card; map sends its GeoJSON once and draws a 0.01° display copy; performance and memory measured on the live app; AC-66 to AC-68, AC-78, AC-80 to AC-82 ticked; AC-65 recorded but its map and district budgets are not met (open question). |
 
 ## Appendix A: Original 0.1 Text (kept verbatim)
 

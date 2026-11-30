@@ -50,7 +50,8 @@ Verified in step 1 (venv at `C:\Users\abhir\.venvs\hydrosense`, Python 3.12):
 - Format and lint: `ruff format .` and `ruff check .`
 - Tests: `pytest` (fast, no network); `pytest -m network` for live downloads
 - Data root: set `$env:HYDROSENSE_DATA = "C:\Users\abhir\hydrosense-data"` (raw data stays outside OneDrive)
-- Data: `hydro fetch boundaries|wells|imd|assessments|soil`, then `hydro boundaries --lgd`
+- Data: `hydro fetch boundaries|wells|imd|assessments|soil|power`, then `hydro boundaries --lgd`, `hydro build`, `hydro features`
+- Model: `hydro evaluate tune|test|field` (the test run is done; it refuses to run again), `hydro train`, `hydro export`
 - App: `python -m streamlit run streamlit_app.py`
 - Deploy: `.\deploy\azure.ps1` (ask before the first run: it creates Azure resources)
 

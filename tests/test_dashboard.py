@@ -65,6 +65,21 @@ def test_ac_55_insufficient_data_is_grey_and_hatched(artefacts):  # noqa: F811
     assert "hatched" in " ".join(c.value for c in at.caption)
 
 
+def test_ac_80_maps_draw_no_basemap_borders(field_artefacts):  # noqa: F811
+    """Only the LGD district file is drawn: Plotly's own basemap (Natural Earth country lines,
+    not India's official boundary) stays switched off on both maps."""
+    import pandas as pd
+
+    pd.DataFrame({"lat": [17.05], "lon": [78.05], "district_id": "TG-x"}).to_parquet(
+        field_artefacts / "field_points.parquet"
+    )
+    for page in (MAP, str(ROOT / "hydrosense/app/views/field.py")):
+        at = AppTest.from_file(page, default_timeout=60).run()
+        geo = _figure(at)["layout"]["geo"]
+        assert geo["visible"] is False, page
+        assert not geo.get("showcountries") and not geo.get("showcoastlines"), page
+
+
 def test_ac_65_map_draws_the_light_geojson_when_exported(artefacts):  # noqa: F811
     full = json.loads((artefacts / "districts.geojson").read_text(encoding="utf-8"))
     light = json.loads(json.dumps(full))
