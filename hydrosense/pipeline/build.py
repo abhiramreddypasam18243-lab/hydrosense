@@ -195,12 +195,37 @@ EXPORT_TABLES = {
 }
 
 
+def field_points(districts: gpd.GeoDataFrame, step: float = 0.1) -> pd.DataFrame:
+    """A regular grid of clickable points inside the districts, for picking a field on the map
+    (Streamlit reports clicks on plotted points, not on empty map positions)."""
+    d = districts.to_crs("EPSG:4326")
+    x0, y0, x1, y1 = d.total_bounds
+    lons = np.round(np.arange(np.floor(x0 / step) * step, x1 + step, step), 4)
+    lats = np.round(np.arange(np.floor(y0 / step) * step, y1 + step, step), 4)
+    lon, lat = np.meshgrid(lons, lats)
+    pts = gpd.GeoDataFrame(
+        {"lat": lat.ravel(), "lon": lon.ravel()},
+        geometry=gpd.points_from_xy(lon.ravel(), lat.ravel()),
+        crs="EPSG:4326",
+    )
+    inside = gpd.sjoin(pts, d[["district_id", "geometry"]], predicate="within", how="inner")
+    out = inside[["lat", "lon", "district_id"]].sort_values(["lat", "lon"])
+    return out.drop_duplicates(["lat", "lon"]).reset_index(drop=True)
+
+
 def export_history(processed: Path, artefacts: Path) -> dict:
     """Copy the small history tables the app reads into artefacts/ (spec section 6)."""
     artefacts.mkdir(parents=True, exist_ok=True)
     sizes = {}
     for src, dst in EXPORT_TABLES.items():
         pd.read_parquet(processed / src).to_parquet(artefacts / dst, index=False)
+    if (processed / "districts.parquet").exists():  # map pattern for "insufficient data"
+        from hydrosense.pipeline import boundaries
+
+        districts = gpd.read_parquet(processed / "districts.parquet")
+        hatch = boundaries.hatch_lines(districts)
+        (artefacts / "district_hatch.json").write_text(json.dumps(hatch), encoding="utf-8")
+        field_points(districts).to_parquet(artefacts / "field_points.parquet", index=False)
     for optional in ("soil_grid.parquet", "power_climatology.parquet"):  # field planner (step 6)
         if (processed / optional).exists():
             pd.read_parquet(processed / optional).to_parquet(artefacts / optional, index=False)

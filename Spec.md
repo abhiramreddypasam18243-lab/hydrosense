@@ -1,7 +1,7 @@
 # SPEC.md: HydroSense (Water Scarcity and Agricultural Water Stress Prediction for India)
 
-**Version:** 1.2 (changes in section 24; the original 0.1 text is in Appendix A)
-**Last updated:** 2026-11-29
+**Version:** 1.3 (changes in section 24; the original 0.1 text is in Appendix A)
+**Last updated:** 2026-11-30
 **Methodology:** Spec-Driven Development. Every requirement has an ID, and every acceptance criterion (AC) becomes at least one automated test or one recorded measurement.
 
 > Numbers marked *initial* (thresholds, targets, limits) are starting values. If one changes after measuring, record it in the Decisions Log (section 21). Evaluation results are **findings**, not targets: report them whichever way they fall. Data-source facts (section 4) change, so treat them as things to re-check, not guarantees.
@@ -380,7 +380,7 @@ tests/         unit, property, pipeline (fixtures), app
 | **Evaluation** | Section 9 tables and plots, model version |
 | **About and data** | Sources, licences and attributions, method summary, limitations, disclaimer, data snapshot date |
 
-**UI rules:** a clean, consistent theme. Class colours are colour-blind safe and always paired with a text label. Every number has units, every prediction shows its range, and every result says which season and year it is for. "Insufficient data" is shown in grey with a pattern, never as a fake value. The layout works at phone width.
+**UI rules:** a clean, consistent theme. Class colours are colour-blind safe and always paired with a text label: every pair of class colours in a palette differs by at least ΔE 10 (CIE76, *initial*) for normal vision and for simulated protanopia, deuteranopia and tritanopia (Machado et al. 2009, severity 1.0, applied in linear RGB), and text meets WCAG AA (4.5:1). Every number has units, every prediction shows its range, and every result says which season and year it is for. "Insufficient data" is shown in grey with a diagonal hatch (lines exported by the pipeline, since Plotly choropleths have no fill patterns), never as a fake value. The layout works at phone width.
 
 ## 13. Deployment
 
@@ -487,17 +487,17 @@ tests/         unit, property, pipeline (fixtures), app
 - [x] **AC-52** (FR-10) The same inputs always give the same outputs on every page.
 
 ### Comparisons, insights and dashboard
-- [ ] **AC-53** (FR-11) The compare page shows up to 3 districts on shared axes, season vs the same season last year and vs normal, and crop vs crop for a field.
-- [ ] **AC-54** (FR-11) Insights are templated; template tests with fixtures give the expected text.
-- [ ] **AC-55** (FR-12) The map shows every district in the boundary file with the selected layer, a labelled legend, and "insufficient data" in grey with a pattern.
-- [ ] **AC-56** (FR-12) The tooltip shows district, state, value with unit, class, 80% range and top three factors.
-- [ ] **AC-57** (FR-12) District search by name with autocomplete opens the district page.
-- [ ] **AC-58** (FR-12) The field planner accepts a map click or coordinates and shows all the outputs listed in section 12.
+- [x] **AC-53** (FR-11) The compare page shows up to 3 districts on shared axes, season vs the same season last year and vs normal, and crop vs crop for a field.
+- [x] **AC-54** (FR-11) Insights are templated; template tests with fixtures give the expected text.
+- [x] **AC-55** (FR-12) The map shows every district in the boundary file with the selected layer, a labelled legend, and "insufficient data" in grey with a pattern.
+- [x] **AC-56** (FR-12) The tooltip shows district, state, value with unit, class, 80% range and top three factors.
+- [x] **AC-57** (FR-12) District search by name with autocomplete opens the district page.
+- [x] **AC-58** (FR-12) The field planner accepts a map click or coordinates and shows all the outputs listed in section 12.
 - [ ] **AC-59** (FR-12) The evaluation page shows the frozen run's results and model version.
-- [ ] **AC-60** (FR-12) The about page lists sources, licences, attributions, method summary, limitations, disclaimer and the data snapshot date.
-- [ ] **AC-61** (FR-12) Class colours are colour-blind safe and always have text labels; text meets WCAG AA contrast (automated check plus a dated manual check).
-- [ ] **AC-62** (FR-12) Every page is usable at 375 px width without horizontal scrolling (dated manual check).
-- [ ] **AC-63** (FR-12) Every number shows units; every prediction shows its range and the season and year it is for.
+- [x] **AC-60** (FR-12) The about page lists sources, licences, attributions, method summary, limitations, disclaimer and the data snapshot date.
+- [x] **AC-61** (FR-12) Class colours are colour-blind safe and always have text labels; text meets WCAG AA contrast (automated check plus a dated manual check). *Manual check 2026-11-30: map screenshot simulated for deuteranopia and protanopia; Normal (teal) turned grey like "insufficient data", so Normal became blue #7FB2D9; neutral trend and IMD Normal became cream #EFE3B8.*
+- [x] **AC-62** (FR-12) Every page is usable at 375 px width without horizontal scrolling (dated manual check). *Checked 2026-11-30 (local build, Edge at 375 × 800): Map, District, Field planner, Scenarios, Compare and About have page width 375 px and no horizontal overflow; wide tables scroll inside their own frame.*
+- [x] **AC-63** (FR-12) Every number shows units; every prediction shows its range and the season and year it is for.
 
 ### Deployment
 - [x] **AC-64** (FR-13) The app is served at a public URL with no login.
@@ -621,6 +621,7 @@ Fast tests use small fixture files, so the normal suite needs no downloads and n
 | D-27 | 2026-11-29 | Irrigation need = the smallest net irrigation that keeps Dr ≤ RAW (top up to RAW on the day it would be exceeded) | Refill the root zone to field capacity whenever RAW is used up (step 6) | **Default chosen while building, to confirm:** refilling counts water still unused at harvest, so the seasonal need jumped by a whole refill (about 90 mm) between neighbouring rainfall levels and sometimes rose when rain increased (test fixture, maize with flood irrigation: −10% rain → 418 mm, −5% → 430 mm); the top-up need never rises with rain |
 | D-28 | 2026-11-29 | Scenario page compares a typical field at the district's representative point for the current or next season; the district model and the field share the rainfall and temperature levers; crop choices are the crops of that season | The user's own field from the planner | **Default chosen while building, to confirm:** a shareable link (AC-51) would otherwise put field coordinates in the address (spec 14) |
 | D-29 | 2026-11-30 | Monotonic constraint +1 on the window Tmax and Tmin anomalies: a warmer season can never predict shallower water | Leave temperature unconstrained; drop the temperature lever | Chosen by the user: unconstrained, +1 °C gave shallower water in 35 of 44 districts (median −0.16 m), against the physics (more evaporation and pumping). With the constraint, +1 °C gives deeper water in all 44 (median +0.10 m); validation MAE 0.749 m (0.747 m before), 80% coverage 0.82 (0.81); decided before the test years were used |
+| D-30 | 2026-11-30 | Map click in the field planner = a click on a 0.1° grid of points inside the districts (exported by the pipeline); typed coordinates stay exact | A map component outside the stack (e.g. folium) | **Default chosen while building, to confirm:** Streamlit reports clicks on plotted points, not on empty map positions; 0.1° (about 11 km) is finer than the weather grid (about 50 km) |
 
 ## 22. Open Questions
 
@@ -665,6 +666,7 @@ Fast tests use small fixture files, so the normal suite needs no downloads and n
 | 1.0 | 2026-11-29 | Step 6: FAO-56 field water balance with cited crop and soil tables, NASA POWER weather with cache and district-climatology fallback (D-23), soil grid with town fallback, Field planner page; crop catalogue limited to FAO-56-covered crops (D-24); AC-26 to AC-40 ticked. |
 | 1.1 | 2026-11-29 | Step 7: crop suitability from FAO EcoCrop and MIRCA2000 (D-25, D-26, to confirm), suggestions ranked by irrigation need with badges, one-year plan, conservation rules in TOML with cited sources and replayed examples, savings from two balance runs; irrigation efficiencies cited (FAO Training Manual 4); AC-41 to AC-46 ticked. |
 | 1.2 | 2026-11-29 | Step 8: Scenarios page with levers, clamping to each district-season's training range with the value used shown, baseline and scenario side by side for the district and a typical field, shareable links, determinism; irrigation need tops up to RAW (D-27, to confirm); scenario field at the district centre (D-28, to confirm); LightGBM in the app runtime; AC-47 to AC-52 and AC-79 ticked. |
+| 1.3 | 2026-11-30 | D-29 temperature constraint (user). Step 9: Compare page (3 districts on shared axes, next season vs last year and normal, rainfall vs last year and normal, crop vs crop), templated insights, map search, hatch for insufficient data, labelled tooltips, field planner map click (D-30, to confirm) and full breakdown chart, About page with sources, licences, references, limitations and snapshot date, colour checks (CVD simulation and WCAG), 375 px check; AC-53 to AC-58 and AC-60 to AC-63 ticked (AC-59 waits for the evaluation). |
 
 ## Appendix A: Original 0.1 Text (kept verbatim)
 

@@ -8,6 +8,7 @@ import streamlit as st
 
 from hydrosense.app import common
 from hydrosense.app.field_suggestions import render_suggestions
+from hydrosense.domain import insights
 from hydrosense.domain import waterbalance as wb
 from hydrosense.field import catalogue, season, soil
 
@@ -31,12 +32,67 @@ props = pd.DataFrame([f["properties"] for f in geo["features"]]).sort_values(["s
 crops = [c.name for c in catalogue.load_crops()]
 today = dt.date.today()
 
+# Pick a field on the map (AC-58): a click on a grid point fills the coordinates below. The
+# point lives only in this browser session (spec 14).
+points = common.load_table("field_points.parquet")
+st.session_state.setdefault("field_lat", 17.05)
+st.session_state.setdefault("field_lon", 78.10)
+if points is not None and not points.empty:
+    pick_map = go.Figure(
+        go.Choropleth(
+            geojson=geo,
+            locations=props["district_id"],
+            featureidkey="properties.district_id",
+            z=[0] * len(props),
+            colorscale=[[0, "#E6F0F3"], [1, "#E6F0F3"]],
+            showscale=False,
+            marker_line_color="#9FB3BE",
+            marker_line_width=0.6,
+            text=props["name"] + " (" + props["state"] + ")",
+            hoverinfo="text",
+        )
+    )
+    pick_map.add_trace(
+        go.Scattergeo(
+            lat=points["lat"],
+            lon=points["lon"],
+            mode="markers",
+            marker=dict(size=5, color="#0E7490", opacity=0.35),
+            hovertemplate="%{lat:.2f}°N, %{lon:.2f}°E<extra>click to pick</extra>",
+        )
+    )
+    pick_map.update_geos(fitbounds="locations", visible=False)
+    pick_map.update_layout(
+        height=380,
+        margin=dict(l=0, r=0, t=0, b=0),
+        paper_bgcolor="rgba(0,0,0,0)",
+        geo_bgcolor="rgba(0,0,0,0)",
+        clickmode="event+select",
+    )
+    st.markdown("**Click a point on the map near your field, or type its coordinates below.**")
+    event = st.plotly_chart(
+        pick_map,
+        width="stretch",
+        key="field_map",
+        on_select="rerun",
+        selection_mode="points",
+        config={"displaylogo": False},
+    )
+    clicked = common.selected_point(getattr(event, "selection", None), points, curve=1)
+    if clicked and clicked != st.session_state.get("field_clicked"):
+        st.session_state["field_clicked"] = clicked
+        st.session_state["field_lat"], st.session_state["field_lon"] = clicked
+
 with st.form("field"):
     c1, c2 = st.columns(2)
     with c1:
         st.markdown("**Where**")
-        lat = st.number_input("Latitude (°N)", 12.5, 20.0, 17.05, step=0.01, format="%.4f")
-        lon = st.number_input("Longitude (°E)", 76.7, 84.8, 78.10, step=0.01, format="%.4f")
+        lat = st.number_input(
+            "Latitude (°N)", 12.5, 20.0, step=0.01, format="%.4f", key="field_lat"
+        )
+        lon = st.number_input(
+            "Longitude (°E)", 76.7, 84.8, step=0.01, format="%.4f", key="field_lon"
+        )
         area = st.number_input("Field area (hectares)", 0.0, 1000.0, 1.0, step=0.5)
         texture = st.selectbox("Soil", ["Automatic (SoilGrids)", *soil.textures()])
     with c2:
@@ -75,6 +131,19 @@ if req is not None:
         st.stop()
 
     st.subheader(f"{r.crop} in {r.district_name}, sown {sowing:%d %b %Y}")
+    st.markdown(
+        insights.field(
+            r.crop,
+            r.district_name,
+            f"sown {sowing:%d %b %Y}",
+            r.etc_mm,
+            r.deficit_ratio,
+            irrigation,
+            r.gross_irrigation_mm,
+            r.volume_m3,
+            area or None,
+        )
+    )
     m1, m2, m3, m4 = st.columns(4)
     m1.metric(
         "Field stress",
@@ -101,29 +170,35 @@ if req is not None:
         if r.volume_m3:
             st.caption(f"For {area:g} ha: about {r.volume_m3:,.0f} m³ of water.")
 
+    # Breakdown (spec 7.2 step 9): the crop's need, where rain-fed water comes from, what is
+    # not met without irrigation, and the net irrigation that would cover it.
     parts = {
-        "Rain used": r.rain_used_mm,
-        "Stored soil water": max(r.soil_used_mm, 0.0),
-        "Not met (rain-fed)": r.unmet_mm,
+        "Crop water need (ETc)": (r.etc_mm, "#0F2A37"),
+        "Rain used": (r.rain_used_mm, "#0E7490"),
+        "Stored soil water used": (max(r.soil_used_mm, 0.0), "#8CC5B8"),
+        "Not met if rain-fed": (r.unmet_mm, "#E07A3F"),
     }
+    if irrigation != "rain-fed":
+        parts["Irrigation needed (net)"] = (r.net_irrigation_mm, "#F2C14E")
     fig = go.Figure(
         go.Bar(
-            x=list(parts.values()),
+            x=[v for v, _ in parts.values()],
             y=list(parts),
             orientation="h",
-            marker_color=["#0E7490", "#8CC5B8", "#E07A3F"],
-            text=[f"{v:.0f} mm" for v in parts.values()],
+            marker_color=[c for _, c in parts.values()],
+            text=[f"{v:.0f} mm" for v, _ in parts.values()],
             textposition="auto",
         )
     )
     fig.update_layout(
-        height=200,
+        height=240,
+        yaxis=dict(autorange="reversed"),
         margin=dict(l=0, r=0, t=10, b=0),
         xaxis_title="mm",
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
     )
-    st.markdown("**Where the crop's water comes from (rain-fed)**")
+    st.markdown("**The season's water: need, sources and gaps (mm)**")
     st.plotly_chart(fig, width="stretch", config={"displaylogo": False})
 
     d = r.daily

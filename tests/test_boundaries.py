@@ -114,3 +114,15 @@ def test_ac_03_repair_keeps_only_polygon_parts():
     gdf = b.standardise(raw, name_col="dist", state_col="st", vintage=VINTAGE)
     assert gdf.geometry.iloc[0].geom_type in ("Polygon", "MultiPolygon")
     assert gdf.geometry.iloc[0].area == pytest.approx(1.0)
+
+
+def test_hatch_lines_stay_inside_their_district():
+    gdf = gpd.GeoDataFrame({"district_id": ["a"]}, geometry=[box(78.0, 17.0, 78.3, 17.3)])
+    hatch = b.hatch_lines(gdf, spacing_deg=0.06)["a"]
+    # Lines x + y = const every 0.06 deg; offsets 0.06 .. 0.54 cross the 0.3 deg square (9 lines).
+    assert len(hatch) == 9
+    for seg in hatch:
+        for x, y in seg:
+            assert 78.0 - 1e-9 <= x <= 78.3 + 1e-9 and 17.0 - 1e-9 <= y <= 17.3 + 1e-9
+        (xa, ya), (xb, yb) = seg[0], seg[-1]
+        assert xa - xb == pytest.approx(-(ya - yb), abs=2e-3)  # 45-degree diagonals

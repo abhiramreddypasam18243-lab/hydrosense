@@ -28,7 +28,7 @@ IMD_COLORS = {
     "No rain": "#543005",
     "Large deficient": "#8C510A",
     "Deficient": "#D8B365",
-    "Normal": "#B8C4CC",
+    "Normal": "#EFE3B8",  # neutral cream: distinct from the grey of "insufficient data"
     "Excess": "#5AB4AC",
     "Large excess": "#01665E",
 }
@@ -36,7 +36,7 @@ IMD_COLORS = {
 
 # Predicted seasonal stress (sequential, light to dark; colour-blind safe) and grey for no data.
 PSS_COLORS = {
-    "Normal": "#8CC5B8",
+    "Normal": "#7FB2D9",  # blue: stays distinct from "insufficient" grey with CVD (AC-61)
     "Moderate": "#F2C14E",
     "High": "#E07A3F",
     "Severe": "#9E2A2B",
@@ -52,7 +52,7 @@ SHARE_COLORS = {
 }
 TREND_COLORS = {
     "Rising water table": "#2A9D8F",
-    "No significant trend": "#DCE4E8",
+    "No significant trend": "#EFE3B8",
     "Falling water table": "#B5651D",
     "Insufficient history": "#C9D3D9",
 }
@@ -91,6 +91,14 @@ def load_districts() -> dict | None:
     return _read_json(str(path), path.stat().st_mtime)
 
 
+def load_json(name: str) -> dict | None:
+    """An exported JSON artefact, or None if it does not exist yet."""
+    path = artefacts_dir() / name
+    if not path.exists():
+        return None
+    return _read_json(str(path), path.stat().st_mtime)
+
+
 @st.cache_data(show_spinner=False)
 def _read_parquet(path: str, mtime: float):
     import pandas as pd
@@ -120,6 +128,15 @@ def load_model():
     if not registry.exists():
         return None
     return _read_model(str(folder), registry.stat().st_mtime)
+
+
+def selected_point(selection, points, curve: int) -> tuple[float, float] | None:
+    """(lat, lon) of the clicked grid point in a Plotly selection, or None."""
+    for p in (selection or {}).get("points", []):
+        if p.get("curve_number") == curve and p.get("point_index") is not None:
+            row = points.iloc[int(p["point_index"])]
+            return float(row["lat"]), float(row["lon"])
+    return None
 
 
 def inject_css() -> None:

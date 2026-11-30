@@ -278,3 +278,43 @@
   season is the coming one (rabi 2026–27 or kharif 2027). Both are labelled with their own
   season and year, but a user could read them as the same season. When newer well readings
   arrive, re-running `hydro train` and `hydro export` moves the district prediction forward.
+
+## Step 9: dashboard, comparisons, insights, accessibility
+
+**What was built**
+- D-29 first (your choice): a warmer season can never predict shallower water. The model
+  version hash now includes the constraints, so a changed model gets a new version.
+- `domain/insights.py`: fixed sentence templates for a district, a field and a scenario.
+- `domain/accessibility.py`: WCAG contrast ratio and colour-blind simulation (Machado et al.
+  2009) with a colour-difference check; tests run every palette through them.
+- Compare page: up to 3 districts on the same axes, next season vs last year and normal,
+  rainfall vs last year and normal, and crop vs crop for one field.
+- Map: district search that opens the District page, labelled tooltips, and grey *hatched*
+  districts for insufficient data. Field planner: click a point on the map, and a breakdown
+  chart with need, rain, soil water, unmet need and irrigation. About page: sources, licences,
+  references, limitations, snapshot date.
+
+**Why it is designed this way**
+- *Monotone temperature.* Without the constraint, +1 °C made water shallower in 35 of 44
+  districts: probably warm rabi seasons happened to coincide with other things that raised
+  the water table. The constraint costs almost nothing on the validation years (MAE 0.749 m
+  against 0.747 m) and makes the lever physically sensible.
+- *Change vs normal, not depth vs normal.* For Ranga Reddy the predicted May change is
+  +4.39 m (deeper), last year's was +4.77 m and the 1991–2020 normal is +3.56 m, so this May
+  is forecast to be a little better than last year but worse than normal. Comparing raw depths
+  with 1991–2020 would mix old dug wells with new borewells (D-22).
+- *Colour check by simulation.* WCAG contrast ratio = (L1 + 0.05) / (L2 + 0.05) from relative
+  luminance; black on white is 21:1, the body text here is about 14:1 and the teal headings 5.1:1 (AA needs 4.5:1). For colour blindness,
+  each colour is passed through the Machado matrix and the CIELAB distance between every pair
+  of class colours must stay at least 10. The test passed, but looking at a simulated
+  screenshot showed the teal "Normal" became grey, like "insufficient data" (distance only 11).
+  Blue survives red-green colour blindness, so Normal became blue (distance 25–31).
+- *Hatch from the pipeline.* Plotly choropleths cannot fill with a pattern, so the pipeline
+  (which has shapely) clips diagonal lines to each district and the app draws them as lines.
+- *Map click as a grid.* Streamlit only reports clicks on plotted points, so a 0.1° grid of
+  points (about 11 km, finer than the weather data) is drawn; a click fills the coordinates.
+
+**One thing that could go wrong**
+- The pass mark of 10 colour-difference units is an *initial* choice, and the test alone missed
+  the teal/grey problem that a person saw at once. Keep the dated manual check whenever a
+  colour changes.

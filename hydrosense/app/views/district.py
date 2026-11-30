@@ -7,6 +7,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from hydrosense.app import common
+from hydrosense.domain import insights
 
 common.header(
     "District",
@@ -77,8 +78,26 @@ if p is not None and not p.empty:
     st.subheader(f"Next reading: {when}")
     if "baseline" not in p.index or pd.isna(p.loc["baseline", "level_q50"]):
         st.info("Insufficient data: the latest reading has fewer than 3 wells, so no prediction.")
+        st.markdown(insights.district_insufficient(name, when))
     else:
         b = p.loc["baseline"]
+        prev = levels[
+            (levels.district_id == district)
+            & (levels.water_year == int(p["water_year"].iloc[0]) - 1)
+            & (levels.season == p["season"].iloc[0])
+        ]["median_depth_m"]
+        factors = json.loads(b.top_factors)
+        st.markdown(
+            insights.district(
+                name,
+                when,
+                b.level_q50,
+                b.level_q10,
+                b.level_q90,
+                float(prev.iloc[0]) if len(prev) else None,
+                factors[0]["text"] if factors else None,
+            )
+        )
         c1, c2, c3 = st.columns(3)
         c1.metric(
             "Predicted depth (normal rainfall)",

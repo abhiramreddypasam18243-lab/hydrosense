@@ -11,6 +11,7 @@ import unicodedata
 from pathlib import Path
 
 import geopandas as gpd
+import numpy as np
 import pandas as pd
 import shapely
 
@@ -102,6 +103,28 @@ def simplify_for_app(gdf: gpd.GeoDataFrame, tolerance_deg: float) -> gpd.GeoData
     """Simplify all districts together so shared borders stay shared (no gaps or overlaps)."""
     out = gdf.copy()
     out["geometry"] = shapely.coverage_simplify(gdf.geometry.values, tolerance_deg)
+    return out
+
+
+def hatch_lines(gdf: gpd.GeoDataFrame, spacing_deg: float = 0.06, precision: int = 3) -> dict:
+    """Diagonal hatch segments clipped to each district, for the "insufficient data" pattern on
+    the map (Plotly choropleths have no fill patterns). {district_id: [[[lon, lat], ...], ...]}"""
+    out = {}
+    for did, geom in zip(gdf["district_id"], gdf.geometry, strict=True):
+        x0, y0, x1, y1 = geom.bounds
+        span = (x1 - x0) + (y1 - y0)
+        lines = [
+            shapely.LineString([(x0 + k, y0), (x0 + k - span, y0 + span)])
+            for k in np.arange(spacing_deg, 2 * span, spacing_deg)
+        ]
+        segments = []
+        for piece in shapely.intersection(lines, geom):
+            for part in getattr(piece, "geoms", [piece]):
+                if isinstance(part, shapely.LineString) and part.length > spacing_deg / 100:
+                    segments.append(
+                        [[round(x, precision), round(y, precision)] for x, y in part.coords]
+                    )
+        out[did] = segments
     return out
 
 

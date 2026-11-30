@@ -12,6 +12,7 @@ import pandas as pd
 import streamlit as st
 
 from hydrosense.app import common
+from hydrosense.domain import insights
 from hydrosense.domain import scenario as sc
 from hydrosense.field import catalogue
 from hydrosense.field import scenario as fs
@@ -161,6 +162,7 @@ st.subheader(f"Groundwater: {labels[district]}")
 if not district_ready:
     st.info("The district model has not been exported yet, so only the field is compared.")
     base_pss = scen_pss = None
+    depth = None
 else:
     b = ms.run_district(model, rows, ranges, base_changes, district, 0, 0.0)
     s = ms.run_district(model, rows, ranges, base_changes, district, state.rain_pct, state.temp_c)
@@ -170,6 +172,7 @@ else:
             "there is no groundwater prediction. The field comparison below still works."
         )
         base_pss = scen_pss = "Insufficient data"
+        depth = None
     else:
         bp, sp = b.prediction, s.prediction
         base_pss, scen_pss = bp["pss_class"], sp["pss_class"]
@@ -350,6 +353,18 @@ if fsn.split_date and fsn.split_date > rs.sowing:
         f"Observed weather until {fsn.split_date - dt.timedelta(days=1):%d %b %Y}; rainfall and "
         "temperature changes apply only to the days after that."
     )
+st.markdown(
+    "**In short:** "
+    + insights.scenario(
+        state.rain_pct,
+        state.temp_c,
+        depth,
+        base_pss,
+        scen_pss,
+        need_s - need_b,
+        district_ok=depth is not None,
+    )
+)
 for note in dict.fromkeys(fb.notices + fsn.notices):
     st.warning(note)
 

@@ -17,6 +17,10 @@ APP_MODULES = [
     "hydrosense.models.forecast",
     "hydrosense.models.scenario",
     "hydrosense.domain.scenario",
+    "hydrosense.domain.insights",
+    "hydrosense.domain.accessibility",
+    "hydrosense.field.compare",
+    "hydrosense.pipeline.manifest",
 ]
 
 

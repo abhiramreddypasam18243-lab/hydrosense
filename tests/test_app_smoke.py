@@ -14,6 +14,7 @@ PAGES = [
     "hydrosense/app/views/map.py",
     "hydrosense/app/views/district.py",
     "hydrosense/app/views/about.py",
+    "hydrosense/app/views/compare.py",
 ]
 
 
