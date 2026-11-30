@@ -254,5 +254,368 @@
       }
     ]
   },
-  "model_version": "d83c73d420d4"
+  "test_results": {
+    "frozen_hash": "d6299b5e3ec22fce87bca4cdecb54442c3db6851a7d4fcf39d3d142d42ee1751",
+    "tested_at": "2026-11-30T01:28:04+00:00",
+    "test_years": [
+      2022,
+      2023,
+      2024
+    ],
+    "scores": {
+      "rows": 200,
+      "districts": 57,
+      "persistence": {
+        "mae": [
+          1.4969662499999998,
+          1.3142973697280869,
+          1.6774969261749428
+        ],
+        "rmse": [
+          1.872381819117698,
+          1.652526213116605,
+          2.079245128073395
+        ]
+      },
+      "climatology": {
+        "mae": [
+          1.1092757757300702,
+          0.9735909719029325,
+          1.252098220826079
+        ],
+        "rmse": [
+          1.443080051875652,
+          1.280664050867083,
+          1.5924532515790921
+        ]
+      },
+      "conditional": {
+        "mae": [
+          1.0228993041330219,
+          0.8726198774288978,
+          1.1646595380081761
+        ],
+        "rmse": [
+          1.3598682889017322,
+          1.1651714314538641,
+          1.540614362997787
+        ],
+        "skill_vs_persistence": [
+          0.31668512624581746,
+          0.22392787025776764,
+          0.40378598704841223
+        ],
+        "skill_vs_climatology": [
+          0.07786744602819762,
+          -0.05691737312129598,
+          0.2063158053819816
+        ],
+        "coverage_80": 0.67
+      },
+      "forecast": {
+        "mae": [
+          0.9898952280783742,
+          0.8743599962465213,
+          1.1021548876581808
+        ],
+        "rmse": [
+          1.2802969010530565,
+          1.1332081528994344,
+          1.4161489535617608
+        ],
+        "skill_vs_persistence": [
+          0.3387324342961143,
+          0.2709573701926715,
+          0.40147390157448876
+        ],
+        "skill_vs_climatology": [
+          0.10762026023071292,
+          0.010594730679462877,
+          0.19562775210237
+        ],
+        "coverage_80": 0.69,
+        "climatology_minus_model_mae": [
+          0.11938054765169603,
+          0.011303834387109832,
+          0.23515514833732054
+        ]
+      },
+      "classes": {
+        "rows": 200,
+        "labels": [
+          "Normal",
+          "Moderate",
+          "High",
+          "Severe"
+        ],
+        "conditional": {
+          "macro_f1": 0.3853606237816764,
+          "confusion": [
+            [
+              116,
+              10,
+              3,
+              0
+            ],
+            [
+              15,
+              8,
+              0,
+              0
+            ],
+            [
+              17,
+              8,
+              2,
+              0
+            ],
+            [
+              8,
+              5,
+              4,
+              4
+            ]
+          ]
+        },
+        "forecast": {
+          "macro_f1": 0.2548245614035088,
+          "confusion": [
+            [
+              112,
+              14,
+              3,
+              0
+            ],
+            [
+              14,
+              7,
+              2,
+              0
+            ],
+            [
+              16,
+              11,
+              0,
+              0
+            ],
+            [
+              14,
+              5,
+              2,
+              0
+            ]
+          ]
+        },
+        "persistence": {
+          "macro_f1": 0.21586303284416491,
+          "confusion": [
+            [
+              83,
+              14,
+              20,
+              12
+            ],
+            [
+              17,
+              2,
+              2,
+              2
+            ],
+            [
+              18,
+              4,
+              4,
+              1
+            ],
+            [
+              18,
+              2,
+              1,
+              0
+            ]
+          ]
+        }
+      }
+    },
+    "hypotheses": {
+      "H1": {
+        "rule": "Conditional mode: skill = 1 - MAE(model) / MAE(persistence) >= 0.10. Supported if the point estimate is >= 0.10; conclusive if the lower end of its 95% interval is >= 0.10.",
+        "skill": [
+          0.31668512624581746,
+          0.22392787025776764,
+          0.40378598704841223
+        ],
+        "supported": true,
+        "conclusive": true
+      },
+      "H2": {
+        "rule": "Forecast mode: MAE(model) < MAE(climatology). Supported if the point estimate of MAE(climatology) - MAE(model) is > 0; conclusive if the lower end of its 95% interval is > 0.",
+        "climatology_minus_model_mae": [
+          0.11938054765169603,
+          0.011303834387109832,
+          0.23515514833732054
+        ],
+        "supported": true,
+        "conclusive": true
+      }
+    },
+    "leave_regions_out": [
+      {
+        "held_out": "Andhra Pradesh",
+        "districts": 26,
+        "rows": 1257,
+        "mae_model": 0.8360881320115076,
+        "mae_persistence": 1.2555149164677806,
+        "skill_vs_persistence": 0.33406754388571736
+      },
+      {
+        "held_out": "Telangana",
+        "districts": 33,
+        "rows": 1411,
+        "mae_model": 1.160178083930995,
+        "mae_persistence": 1.833556520198441,
+        "skill_vs_persistence": 0.36725262016715365
+      },
+      {
+        "held_out": "North-west block",
+        "districts": 15,
+        "rows": 628,
+        "mae_model": 0.999751092374249,
+        "mae_persistence": 2.020259952229299,
+        "skill_vs_persistence": 0.5051374001295961
+      },
+      {
+        "held_out": "North-east block",
+        "districts": 15,
+        "rows": 681,
+        "mae_model": 0.7831309852357397,
+        "mae_persistence": 1.3239926578560939,
+        "skill_vs_persistence": 0.4085080603816619
+      },
+      {
+        "held_out": "South-west block",
+        "districts": 14,
+        "rows": 618,
+        "mae_model": 1.0138122258912838,
+        "mae_persistence": 2.0339170711974113,
+        "skill_vs_persistence": 0.5015469213332132
+      },
+      {
+        "held_out": "South-east block",
+        "districts": 15,
+        "rows": 741,
+        "mae_model": 0.717803263334692,
+        "mae_persistence": 0.9959615384615383,
+        "skill_vs_persistence": 0.2792861615484845
+      }
+    ]
+  },
+  "field_check": [
+    {
+      "crop": "Groundnut",
+      "season": "kharif",
+      "location": "Anantapur region",
+      "sowing": "2025-07-15",
+      "model_etc_mm": 481.8,
+      "published_mm": "591.3",
+      "difference_pct": -18.5,
+      "inside_published_range": null,
+      "fao_tm3_mm": "500\u2013700",
+      "inside_fao_tm3": false,
+      "quantity": "crop water requirement",
+      "citation": "Babu, R.G., Veeranna, J., Kumar, K.N.R., Rao, I.B. (2014). Estimation of water requirement for different crops using CROPWAT model in Anantapur region. Asian Journal of Environmental Science 9(2): 75-79. doi:10.15740/HAS/AJES/9.2/75-79",
+      "caveat": "Abstract page only read (2026-11-30); ET0 method not seen"
+    },
+    {
+      "crop": "Groundnut",
+      "season": "kharif",
+      "location": "Anantapur, sown 4 Aug 1987",
+      "sowing": "2025-07-15",
+      "model_etc_mm": 481.8,
+      "published_mm": "455\u2013600",
+      "difference_pct": -8.7,
+      "inside_published_range": true,
+      "fao_tm3_mm": "500\u2013700",
+      "inside_fao_tm3": false,
+      "quantity": "crop water requirement measured in the field",
+      "citation": "Ramachandra Reddy, P. (1988). Computing water requirement of groundnut. Annals of Arid Zone 27(3&4): 247-251",
+      "caveat": "One season (1987); later sowing than the MIRCA2000 default"
+    },
+    {
+      "crop": "Maize",
+      "season": "kharif",
+      "location": "Anantapur region",
+      "sowing": "2025-07-15",
+      "model_etc_mm": 463.1,
+      "published_mm": "679.3",
+      "difference_pct": -31.8,
+      "inside_published_range": null,
+      "fao_tm3_mm": "500\u2013800",
+      "inside_fao_tm3": false,
+      "quantity": "crop water requirement",
+      "citation": "Babu, R.G., Veeranna, J., Kumar, K.N.R., Rao, I.B. (2014). Asian Journal of Environmental Science 9(2): 75-79",
+      "caveat": "Crop matched to value by list order; season not stated for maize (kharif assumed)"
+    },
+    {
+      "crop": "Cotton",
+      "season": "kharif",
+      "location": "Anantapur region",
+      "sowing": "2025-07-15",
+      "model_etc_mm": 698.1,
+      "published_mm": "878.6",
+      "difference_pct": -20.5,
+      "inside_published_range": null,
+      "fao_tm3_mm": "700\u20131300",
+      "inside_fao_tm3": false,
+      "quantity": "crop water requirement",
+      "citation": "Babu, R.G., Veeranna, J., Kumar, K.N.R., Rao, I.B. (2014). Asian Journal of Environmental Science 9(2): 75-79",
+      "caveat": "Crop matched to value by list order"
+    },
+    {
+      "crop": "Rice",
+      "season": "kharif",
+      "location": "Anantapur region",
+      "sowing": "2025-07-15",
+      "model_etc_mm": 729.5,
+      "published_mm": "1110.6",
+      "difference_pct": -34.3,
+      "inside_published_range": null,
+      "fao_tm3_mm": "450\u2013700",
+      "inside_fao_tm3": false,
+      "quantity": "crop water requirement",
+      "citation": "Babu, R.G., Veeranna, J., Kumar, K.N.R., Rao, I.B. (2014). Asian Journal of Environmental Science 9(2): 75-79",
+      "caveat": "CROPWAT rice requirement may include land preparation, which FAO-56 ETc excludes"
+    },
+    {
+      "crop": "Rice",
+      "season": "kharif",
+      "location": "Mahabubnagar",
+      "sowing": "2025-07-15",
+      "model_etc_mm": 663.5,
+      "published_mm": "727.4",
+      "difference_pct": -8.8,
+      "inside_published_range": null,
+      "fao_tm3_mm": "450\u2013700",
+      "inside_fao_tm3": true,
+      "quantity": "crop water requirement (ETc)",
+      "citation": "Pavani, K., Nath, S. (2021). Estimation of Water Requirements in Rice and Groundnut Crops over Telangana. Biological Forum 13(3b): 217-221",
+      "caveat": "Low confidence: the paper's Table 1 does not match its text"
+    },
+    {
+      "crop": "Sorghum",
+      "season": "rabi",
+      "location": "ICRISAT centre (Patancheru, Sangareddy district), deep Vertisol, irrigated",
+      "sowing": "2025-12-15",
+      "model_etc_mm": 573.1,
+      "published_mm": "321",
+      "difference_pct": 78.5,
+      "inside_published_range": null,
+      "fao_tm3_mm": "450\u2013650",
+      "inside_fao_tm3": true,
+      "quantity": "seasonal soil water used by an irrigated crop",
+      "citation": "Siva Kumar, M.V.K., Seetharama, N., Singh, S., Bidinger, F.R. (1979). Water relations, growth, and dry matter accumulation of sorghum under post-rainy season conditions. Agronomy Journal 71(5): 843-847",
+      "caveat": "Soil water extracted, not exactly ETc; abstract only; district from the ICRISAT location (interpretation)"
+    }
+  ],
+  "model_version": "fd02934f57e9"
 }

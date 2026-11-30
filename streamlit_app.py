@@ -18,6 +18,9 @@ page = st.navigation(
         st.Page(
             "hydrosense/app/views/compare.py", title="Compare", icon=":material/compare_arrows:"
         ),
+        st.Page(
+            "hydrosense/app/views/evaluation.py", title="Evaluation", icon=":material/fact_check:"
+        ),
         st.Page("hydrosense/app/views/about.py", title="About & data", icon=":material/info:"),
     ]
 )

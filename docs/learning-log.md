@@ -318,3 +318,38 @@
 - The pass mark of 10 colour-difference units is an *initial* choice, and the test alone missed
   the teal/grey problem that a person saw at once. Keep the dated manual check whenever a
   colour changes.
+
+## Step 10: evaluation
+
+**What was built**
+- `domain/metrics.py`: MAE, RMSE, skill, interval coverage, confusion matrix, macro-F1 and a
+  bootstrap that resamples whole districts.
+- `models/evaluate.py`: tuning on validation years (it refuses any test-year row), the frozen
+  configuration with a SHA-256 hash, the single test run in conditional and forecast mode, the
+  baselines on the same rows, class scores, leave-regions-out and the hypothesis verdicts.
+- `hydro evaluate tune|test|field`: the CLI refuses a second test run and refuses to retune once
+  the test has run. `config/published_crop_water.csv`: cited, quoted crop water needs.
+- The Evaluation page and `docs/evaluation.md`, both generated from `reports/evaluation/`.
+
+**Why it is designed this way (with small examples)**
+- *MAE and RMSE.* Truth 1, 2, 3 m and predictions 2, 2, 5 m: errors 1, 0, 2, so MAE = 3/3 =
+  1.0 m and RMSE = √((1 + 0 + 4)/3) = 1.29 m. RMSE punishes the one big miss more.
+- *Skill.* Model MAE 1.02 m, persistence 1.50 m: skill = 1 − 1.02/1.50 = 0.32, so the model
+  removes about a third of persistence's error. H1 asked for at least 0.10.
+- *Coverage.* If the truth falls inside the 80% range in 2 of 3 rows, coverage is 0.67; a
+  well-calibrated 80% range gives about 0.8. The test years gave 0.67–0.69, so the app's ranges
+  are too narrow for the telemetry era.
+- *Macro-F1.* Per class, F1 = 2·TP / (2·TP + FP + FN), then the plain average over classes,
+  so the rare High and Severe classes count as much as Normal. Example: Normal F1 0.5,
+  Moderate 0.67, High 0 → macro-F1 0.39.
+- *District bootstrap.* Rows from the same district are not independent, so each resample
+  draws whole districts with replacement (1,000 times, seed 42) and recomputes the metric;
+  the 2.5th and 97.5th percentiles give the 95% interval.
+- *Freeze, commit, then test.* The configuration hash was committed at 01:27:42 UTC and the
+  test ran at 01:28:04 UTC, once. The verdict rules were inside the frozen file, so a result
+  could not be reinterpreted afterwards.
+
+**One thing that could go wrong**
+- The forecast (normal rain) beat the conditional mode (observed rain) on these years. That is
+  a finding about these three years, not proof that rainfall does not matter; with only 200
+  test rows and 57 districts, the intervals overlap.

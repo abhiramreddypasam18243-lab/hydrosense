@@ -1,6 +1,6 @@
 # SPEC.md: HydroSense (Water Scarcity and Agricultural Water Stress Prediction for India)
 
-**Version:** 1.3 (changes in section 24; the original 0.1 text is in Appendix A)
+**Version:** 1.4 (changes in section 24; the original 0.1 text is in Appendix A)
 **Last updated:** 2026-11-30
 **Methodology:** Spec-Driven Development. Every requirement has an ID, and every acceptance criterion (AC) becomes at least one automated test or one recorded measurement.
 
@@ -306,7 +306,10 @@ Templated sentences filled from results, for example: *"Predicted pre-monsoon de
 - **H1:** In conditional mode, the model's test MAE is at least 10% (*initial*) lower than persistence.
 - **H2:** In forecast mode, the model's test MAE is lower than climatology.
 
-Both are reported with intervals whichever way they fall.
+Both are reported with intervals whichever way they fall. Decision rules, fixed before the test run (D-31): a hypothesis is *supported* if its point estimate passes the line and *conclusive* if the whole 95% interval does.
+
+### 9.7 Results (single test run, 2026-11-30; full report in `docs/evaluation.md`)
+Frozen configuration `d6299b5e3ec2` (num_leaves 7, min_data_in_leaf 40, learning_rate 0.03; validation MAE 0.717 m), committed before the run. Test water years 2022–2024, 200 district-seasons in 57 districts. MAE: persistence 1.50 m, climatology 1.11 m, model conditional 1.02 m (0.87–1.16), model forecast 0.99 m (0.87–1.10). **H1 supported, conclusive** (skill 0.32, 0.22–0.40). **H2 supported, conclusive** (climatology − model 0.12 m, 0.01–0.24). 80% range coverage 0.67 (conditional) and 0.69 (forecast): too narrow on the telemetry-era test years. Class macro-F1 0.39 (model) against 0.22 (persistence). Leaving out a state or block: skill 0.28–0.51 against persistence. Field check: kharif ETc 18–34% below the Anantapur CROPWAT values of Babu et al. (2014); groundnut inside the field-measured 455–600 mm.
 
 ### 9.5 Field model checks
 - ET0 matches the FAO-56 chapter 4 worked examples within ±0.1 mm/day.
@@ -493,7 +496,7 @@ tests/         unit, property, pipeline (fixtures), app
 - [x] **AC-56** (FR-12) The tooltip shows district, state, value with unit, class, 80% range and top three factors.
 - [x] **AC-57** (FR-12) District search by name with autocomplete opens the district page.
 - [x] **AC-58** (FR-12) The field planner accepts a map click or coordinates and shows all the outputs listed in section 12.
-- [ ] **AC-59** (FR-12) The evaluation page shows the frozen run's results and model version.
+- [x] **AC-59** (FR-12) The evaluation page shows the frozen run's results and model version.
 - [x] **AC-60** (FR-12) The about page lists sources, licences, attributions, method summary, limitations, disclaimer and the data snapshot date.
 - [x] **AC-61** (FR-12) Class colours are colour-blind safe and always have text labels; text meets WCAG AA contrast (automated check plus a dated manual check). *Manual check 2026-11-30: map screenshot simulated for deuteranopia and protanopia; Normal (teal) turned grey like "insufficient data", so Normal became blue #7FB2D9; neutral trend and IMD Normal became cream #EFE3B8.*
 - [x] **AC-62** (FR-12) Every page is usable at 375 px width without horizontal scrolling (dated manual check). *Checked 2026-11-30 (local build, Edge at 375 × 800): Map, District, Field planner, Scenarios, Compare and About have page width 375 px and no horizontal overflow; wide tables scroll inside their own frame.*
@@ -508,14 +511,14 @@ tests/         unit, property, pipeline (fixtures), app
 - [x] **AC-69** (FR-13) No secrets in the repository; the app runs with no API keys.
 
 ### Evaluation
-- [ ] **AC-70** (FR-14) The split is by water year as in section 9.1; no test-year row is used in training or tuning; the frozen configuration hash is recorded before the single test run.
-- [ ] **AC-71** (FR-14) Persistence and climatology baselines are computed on exactly the same rows as the model.
-- [ ] **AC-72** (FR-14) MAE, RMSE and skill are reported with 95% district-bootstrap intervals for both conditional and forecast modes.
-- [ ] **AC-73** (FR-14) The coverage of the 80% range is reported.
-- [ ] **AC-74** (FR-14) PSS macro-F1 and the confusion matrix are reported against persistence classes.
-- [ ] **AC-75** (FR-14) Leave-states-out cross-validation results are reported.
-- [ ] **AC-76** (FR-14) H1 and H2 are reported whichever way they fall, with the limitations in section 9.6.
-- [ ] **AC-77** (FR-14) The field-model comparison with published crop water needs for at least 3 crop–region pairs is reported with citations.
+- [x] **AC-70** (FR-14) The split is by water year as in section 9.1; no test-year row is used in training or tuning; the frozen configuration hash is recorded before the single test run.
+- [x] **AC-71** (FR-14) Persistence and climatology baselines are computed on exactly the same rows as the model.
+- [x] **AC-72** (FR-14) MAE, RMSE and skill are reported with 95% district-bootstrap intervals for both conditional and forecast modes.
+- [x] **AC-73** (FR-14) The coverage of the 80% range is reported.
+- [x] **AC-74** (FR-14) PSS macro-F1 and the confusion matrix are reported against persistence classes.
+- [x] **AC-75** (FR-14) Leave-states-out cross-validation results are reported.
+- [x] **AC-76** (FR-14) H1 and H2 are reported whichever way they fall, with the limitations in section 9.6.
+- [x] **AC-77** (FR-14) The field-model comparison with published crop water needs for at least 3 crop–region pairs is reported with citations.
 
 ### Privacy, responsible use and quality
 - [ ] **AC-78** (FR-15) Field coordinates are not written to logs or storage (test that inspects the logs after a field request).
@@ -622,6 +625,7 @@ Fast tests use small fixture files, so the normal suite needs no downloads and n
 | D-28 | 2026-11-29 | Scenario page compares a typical field at the district's representative point for the current or next season; the district model and the field share the rainfall and temperature levers; crop choices are the crops of that season | The user's own field from the planner | **Default chosen while building, to confirm:** a shareable link (AC-51) would otherwise put field coordinates in the address (spec 14) |
 | D-29 | 2026-11-30 | Monotonic constraint +1 on the window Tmax and Tmin anomalies: a warmer season can never predict shallower water | Leave temperature unconstrained; drop the temperature lever | Chosen by the user: unconstrained, +1 °C gave shallower water in 35 of 44 districts (median −0.16 m), against the physics (more evaporation and pumping). With the constraint, +1 °C gives deeper water in all 44 (median +0.10 m); validation MAE 0.749 m (0.747 m before), 80% coverage 0.82 (0.81); decided before the test years were used |
 | D-30 | 2026-11-30 | Map click in the field planner = a click on a 0.1° grid of points inside the districts (exported by the pipeline); typed coordinates stay exact | A map component outside the stack (e.g. folium) | **Default chosen while building, to confirm:** Streamlit reports clicks on plotted points, not on empty map positions; 0.1° (about 11 km) is finer than the weather grid (about 50 km) |
+| D-31 | 2026-11-30 | Hypothesis verdicts: *supported* when the point estimate passes the line, *conclusive* when the 95% district-bootstrap interval does; leave-regions-out groups = the two states plus four blocks split at the median latitude and longitude of district centres; tuning grid num_leaves {7, 15, 31} × min_data_in_leaf {10, 20, 40} × learning_rate {0.03, 0.05} | One verdict from the point estimate only; k-means blocks | **Default chosen while building, to confirm:** fixed in the frozen configuration before the test run, so the verdict cannot be chosen after seeing the results |
 
 ## 22. Open Questions
 
@@ -667,6 +671,7 @@ Fast tests use small fixture files, so the normal suite needs no downloads and n
 | 1.1 | 2026-11-29 | Step 7: crop suitability from FAO EcoCrop and MIRCA2000 (D-25, D-26, to confirm), suggestions ranked by irrigation need with badges, one-year plan, conservation rules in TOML with cited sources and replayed examples, savings from two balance runs; irrigation efficiencies cited (FAO Training Manual 4); AC-41 to AC-46 ticked. |
 | 1.2 | 2026-11-29 | Step 8: Scenarios page with levers, clamping to each district-season's training range with the value used shown, baseline and scenario side by side for the district and a typical field, shareable links, determinism; irrigation need tops up to RAW (D-27, to confirm); scenario field at the district centre (D-28, to confirm); LightGBM in the app runtime; AC-47 to AC-52 and AC-79 ticked. |
 | 1.3 | 2026-11-30 | D-29 temperature constraint (user). Step 9: Compare page (3 districts on shared axes, next season vs last year and normal, rainfall vs last year and normal, crop vs crop), templated insights, map search, hatch for insufficient data, labelled tooltips, field planner map click (D-30, to confirm) and full breakdown chart, About page with sources, licences, references, limitations and snapshot date, colour checks (CVD simulation and WCAG), 375 px check; AC-53 to AC-58 and AC-60 to AC-63 ticked (AC-59 waits for the evaluation). |
+| 1.4 | 2026-11-30 | Step 10: metrics module, tuning on validation years, frozen configuration d6299b5e3ec2 committed before the single test run, persistence and climatology on the same rows, district bootstrap, coverage, class F1, leave-regions-out, H1 and H2 both supported (D-31 decision rules), field check against cited crop water needs (`config/published_crop_water.csv`), Evaluation page, `docs/evaluation.md`; production model retrained with the frozen parameters; AC-59 and AC-70 to AC-77 ticked. |
 
 ## Appendix A: Original 0.1 Text (kept verbatim)
 

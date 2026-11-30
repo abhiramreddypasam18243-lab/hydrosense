@@ -1,6 +1,6 @@
 {
-  "version": "d83c73d420d4",
-  "trained_at": "2026-11-30T00:54:12+00:00",
+  "version": "fd02934f57e9",
+  "trained_at": "2026-11-30T01:29:15+00:00",
   "data_hash": "01a933e74792fa5e541a92709a2be6a686655983de05848b6dc17a0b04b363e8",
   "rows": 3173,
   "features": [
@@ -19,9 +19,9 @@
   ],
   "params": {
     "objective": "regression",
-    "learning_rate": 0.05,
-    "num_leaves": 15,
-    "min_data_in_leaf": 20,
+    "learning_rate": 0.03,
+    "num_leaves": 7,
+    "min_data_in_leaf": 40,
     "feature_fraction": 0.9,
     "lambda_l2": 1.0,
     "num_boost_round": 300,
@@ -39,14 +39,14 @@
   },
   "residual_quantiles": {
     "pre": {
-      "0.1": -1.1826323974173505,
-      "0.5": -0.07002024144738406,
-      "0.9": 1.18509659311506
+      "0.1": -1.1672360712230956,
+      "0.5": -0.07764277106132533,
+      "0.9": 1.1292202081907816
     },
     "post": {
-      "0.1": -1.4522705920115293,
-      "0.5": 0.08657004129561985,
-      "0.9": 1.5434994453934685
+      "0.1": -1.454586026929655,
+      "0.5": 0.06810063248469111,
+      "0.9": 1.427709917628469
     }
   },
   "metrics": {
@@ -87,9 +87,32 @@
       ]
     },
     "val_rows": 236,
-    "val_mae_m": 0.7494190808155758,
+    "val_mae_m": 0.7174769227742597,
     "val_mae_persistence_m": 1.586345338983051,
     "val_coverage_80": 0.8220338983050848,
-    "note": "fixed parameters; test years not used (step 10 evaluates them once)"
+    "params_from": "frozen configuration d6299b5e3ec2",
+    "test": {
+      "frozen_hash": "d6299b5e3ec22fce87bca4cdecb54442c3db6851a7d4fcf39d3d142d42ee1751",
+      "years": [
+        2022,
+        2023,
+        2024
+      ],
+      "conditional_mae_m": [
+        1.0228993041330219,
+        0.8726198774288978,
+        1.1646595380081761
+      ],
+      "forecast_mae_m": [
+        0.9898952280783742,
+        0.8743599962465213,
+        1.1021548876581808
+      ],
+      "persistence_mae_m": [
+        1.4969662499999998,
+        1.3142973697280869,
+        1.6774969261749428
+      ]
+    }
   }
 }
