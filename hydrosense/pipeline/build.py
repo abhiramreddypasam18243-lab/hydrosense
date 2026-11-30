@@ -226,6 +226,13 @@ def export_history(processed: Path, artefacts: Path) -> dict:
         hatch = boundaries.hatch_lines(districts)
         (artefacts / "district_hatch.json").write_text(json.dumps(hatch), encoding="utf-8")
         field_points(districts).to_parquet(artefacts / "field_points.parquet", index=False)
+        # Drawing only (AC-65): 0.01 deg (about 1 km) is under a pixel at the map's scale; field
+        # lookups keep the full boundaries in districts.geojson.
+        boundaries.write_app_geojson(
+            boundaries.simplify_for_app(districts, 0.01),
+            artefacts / "districts_display.geojson",
+            precision=3,
+        )
     for optional in ("soil_grid.parquet", "power_climatology.parquet"):  # field planner (step 6)
         if (processed / optional).exists():
             pd.read_parquet(processed / optional).to_parquet(artefacts / optional, index=False)

@@ -65,6 +65,16 @@ def test_ac_55_insufficient_data_is_grey_and_hatched(artefacts):  # noqa: F811
     assert "hatched" in " ".join(c.value for c in at.caption)
 
 
+def test_ac_65_map_draws_the_light_geojson_when_exported(artefacts):  # noqa: F811
+    full = json.loads((artefacts / "districts.geojson").read_text(encoding="utf-8"))
+    light = json.loads(json.dumps(full))
+    light["features"][0]["properties"]["display"] = True  # marks the drawing copy
+    (artefacts / "districts_display.geojson").write_text(json.dumps(light), encoding="utf-8")
+    at = AppTest.from_file(MAP, default_timeout=60).run()
+    choropleth = next(t for t in _figure(at)["data"] if t["type"] == "choropleth")
+    assert choropleth["geojson"]["features"][0]["properties"]["display"] is True
+
+
 def test_ac_56_tooltip_has_value_unit_class_range_and_factors(artefacts):  # noqa: F811
     at = AppTest.from_file(MAP, default_timeout=60).run()
     trace = next(t for t in _figure(at)["data"] if t["type"] == "choropleth")

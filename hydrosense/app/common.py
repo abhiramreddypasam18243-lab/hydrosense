@@ -91,6 +91,14 @@ def load_districts() -> dict | None:
     return _read_json(str(path), path.stat().st_mtime)
 
 
+def load_display_districts() -> dict | None:
+    """A lighter GeoJSON for drawing maps (falls back to the full one); never for lookups."""
+    path = artefacts_dir() / "districts_display.geojson"
+    if not path.exists():
+        return load_districts()
+    return _read_json(str(path), path.stat().st_mtime)
+
+
 def load_json(name: str) -> dict | None:
     """An exported JSON artefact, or None if it does not exist yet."""
     path = artefacts_dir() / name

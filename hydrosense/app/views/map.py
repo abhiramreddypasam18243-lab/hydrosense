@@ -160,7 +160,7 @@ template = (
 )
 fig = go.Figure(
     go.Choropleth(
-        geojson=geo,
+        geojson=common.load_display_districts(),
         locations=df["district_id"],
         featureidkey="properties.district_id",
         z=df["value"].map(code),

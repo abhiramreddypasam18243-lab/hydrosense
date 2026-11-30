@@ -40,7 +40,7 @@ st.session_state.setdefault("field_lon", 78.10)
 if points is not None and not points.empty:
     pick_map = go.Figure(
         go.Choropleth(
-            geojson=geo,
+            geojson=common.load_display_districts(),
             locations=props["district_id"],
             featureidkey="properties.district_id",
             z=[0] * len(props),
